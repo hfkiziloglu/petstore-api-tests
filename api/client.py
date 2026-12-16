@@ -26,6 +26,9 @@ class PetstoreClient:
     def get_pet(self, pet_id):
         return self._request("GET", f"/pet/{pet_id}")
 
+    def find_pets_by_status(self, status):
+        return self._request("GET", "/pet/findByStatus", params={"status": status})
+
     def add_pet(self, pet):
         return self._request("POST", "/pet", json=pet)
 

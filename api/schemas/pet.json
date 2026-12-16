@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pet",
+  "description": "Petstore OpenAPI belirtimindeki components.schemas.Pet tanımından türetilmiştir.",
+  "type": "object",
+  "required": ["name", "photoUrls"],
+  "properties": {
+    "id": { "type": "integer" },
+    "name": { "type": "string" },
+    "category": { "$ref": "#/$defs/Category" },
+    "photoUrls": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Tag" }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["available", "pending", "sold"]
+    }
+  },
+  "$defs": {
+    "Category": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" }
+      }
+    },
+    "Tag": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" }
+      }
+    }
+  }
+}
