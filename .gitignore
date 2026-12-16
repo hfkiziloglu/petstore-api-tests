@@ -1,0 +1,9 @@
+# Sanal ortam
+.venv/
+
+# Python ve pytest önbellekleri
+__pycache__/
+.pytest_cache/
+
+# Test raporları (CI'da yeniden üretilir)
+reports/
