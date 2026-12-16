@@ -1,11 +1,8 @@
 import pytest
-import requests
-
-BASE_URL = "http://localhost:8080/api/v3"
 
 
-def test_var_olan_hayvan_getirilir():
-    response = requests.get(f"{BASE_URL}/pet/1")
+def test_var_olan_hayvan_getirilir(client):
+    response = client.get_pet(1)
 
     assert response.status_code == 200
     pet = response.json()
@@ -13,16 +10,16 @@ def test_var_olan_hayvan_getirilir():
     assert pet["status"] in ["available", "pending", "sold"]
 
 
-def test_olmayan_hayvan_404_doner():
-    response = requests.get(f"{BASE_URL}/pet/999999")
+def test_olmayan_hayvan_404_doner(client):
+    response = client.get_pet(999999)
 
     assert response.status_code == 404
 
 
 @pytest.mark.xfail(reason="B1: 404 yanıtı Content-Type JSON ama gövde düz metin", strict=True)
-def test_404_govdesi_gecerli_json_olmali():
+def test_404_govdesi_gecerli_json_olmali(client):
     # B1: Content-Type JSON diyor, gövde de JSON olmalı
-    response = requests.get(f"{BASE_URL}/pet/999999")
+    response = client.get_pet(999999)
 
     assert response.headers["Content-Type"] == "application/json"
     try:
@@ -37,7 +34,7 @@ def test_404_govdesi_gecerli_json_olmali():
         )
 
 
-def test_gecersiz_id_400_doner():
-    response = requests.get(f"{BASE_URL}/pet/abc")
+def test_gecersiz_id_400_doner(client):
+    response = client.get_pet("abc")
 
     assert response.status_code == 400
