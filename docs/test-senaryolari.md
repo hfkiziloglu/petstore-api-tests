@@ -1,0 +1,91 @@
+# Test Senaryoları
+
+Test edilen sistem: **Swagger Petstore v3** (`swaggerapi/petstore3`), OpenAPI belirtimi: `/api/v3/openapi.json`.
+Toplam **19 uç nokta**: Pet 8, Store 4, User 7.
+
+## Tasarım teknikleri
+
+| Kısaltma | Teknik | Kullanım |
+|---|---|---|
+| **DS** | Denklik sınıfları (*equivalence partitioning*) | Girdiler "aynı davranması beklenen" gruplara ayrılır, her gruptan bir temsilci denenir |
+| **SD** | Sınır değer analizi (*boundary value analysis*) | Geçerli aralığın kenarları ve hemen dışı denenir |
+| **DG** | Durum geçişi (*state transition*) | Kaydın yaşam döngüsü izlenir: oluştur → oku → güncelle → sil |
+| **ŞD** | Şema doğrulama | Yanıt, belirtimden türetilen JSON şemasına karşı denetlenir |
+| **GÜ** | Güvenlik | Kimlik doğrulama ve veri ifşası kontrolleri |
+
+**Beklenen** sütunu belirtimdeki yanıt kodlarından alınmıştır. Belirtimin bir durumu tanımlamadığı yerlerde
+(❓) makul beklenti yazılmış ve gerekçesi bulgular belgesinde açıklanmıştır.
+
+Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=True)` ile işaretlenir ve
+`reason` alanında bulgu numarası (B1, B2, …) yer alır.
+
+---
+
+## Pet
+
+| ID | Uç nokta | Senaryo | Teknik | Beklenen | Test fonksiyonu |
+|---|---|---|---|---|---|
+| P1 | `POST /pet` | Geçerli hayvan ekle | DG, ŞD | 200, gövde = gönderilen | `test_eklenen_hayvan_id_ile_getirilir` |
+| P2 | `PUT /pet` | Hayvanı güncelle, tekrar oku | DG | 200, değişiklik kalıcı | |
+| P3 | `POST /pet/{petId}` | Form ile güncelle (`name`, `status`) | DG | ❓ 200, değişiklik kalıcı | |
+| P4 | `DELETE /pet/{petId}` | Hayvanı sil, sonra oku | DG | ❓ 200 → 404 | |
+| P5 | Pet uç noktaları | Tam yaşam döngüsü: ekle → oku → güncelle → oku → sil → oku | DG | Her adım doğru | |
+| P6 | `GET /pet/findByStatus` | Üç durum için ayrı ayrı listele | DS, ŞD | 200, her kayıt istenen durumda | `test_duruma_gore_listelenen_tum_hayvanlar_semaya_uyar` (yalnızca `available`) |
+| P7 | `GET /pet/findByTags` | Eklenen etiketle ara | DS | 200, eklenen hayvan sonuçlarda | |
+| P8 | `POST /pet/{petId}/uploadImage` | Hayvana resim yükle | DS | 200 | |
+| P9 | `GET /pet/{petId}` | Var olan hayvanı oku | DS, ŞD | 200, şemaya uygun | `test_var_olan_hayvan_getirilir` |
+| N1 | `POST /pet` | Zorunlu `name` eksik | DS | 405 | |
+| N2 | `POST /pet` | Zorunlu `photoUrls` eksik | DS | 405 | |
+| N3 | `POST /pet` | Geçersiz `status` (`flying`) | DS | 405 | |
+| N4 | `POST /pet` | Yanlış tip (`"id": "abc"`) | DS | 400 / 405 | |
+| N5 | `POST /pet` | Bozuk JSON gövde | DS | 400 | |
+| N6 | `PUT /pet` | Olmayan hayvanı güncelle | DS | 404 | |
+| N7 | `DELETE /pet/{petId}` | Olmayan hayvanı sil | DS | ❓ 404 | |
+| N8 | `GET /pet/findByStatus` | Geçersiz durum değeri | DS | 400 | |
+| N9 | `GET /pet/{petId}` | Olmayan hayvanı oku | DS | 404 | `test_olmayan_hayvan_404_doner` |
+| N10 | `GET /pet/{petId}` | 404 yanıtının gövdesi geçerli JSON olmalı | DS | `Content-Type` ile gövde uyumlu | `test_404_govdesi_gecerli_json_olmali` (xfail: B1) |
+| N11 | `GET /pet/{petId}` | Sayısal olmayan id (`abc`) | DS | 400 | `test_gecersiz_id_400_doner` |
+| S1 | `GET /pet/{petId}` | `0` ve `-1` | SD | 404 | |
+| S2 | `GET /pet/{petId}` | `9223372036854775807` (int64 en büyük) | SD | 404 | |
+| S3 | `GET /pet/{petId}` | `9223372036854775808` (int64 + 1) | SD | 400 | |
+
+## Store
+
+| ID | Uç nokta | Senaryo | Teknik | Beklenen | Test fonksiyonu |
+|---|---|---|---|---|---|
+| O1 | `POST /store/order` | Sipariş ver | DG, ŞD | 200, `order` şemasına uygun | |
+| O2 | `GET /store/order/{orderId}` | Siparişi id ile oku | DG | 200, gönderilenle aynı | |
+| O3 | `DELETE /store/order/{orderId}` | Siparişi sil, sonra oku | DG | ❓ 200 → 404 | |
+| O4 | `GET /store/inventory` | Envanteri al | DS | 200, `{durum: tamsayı}` nesnesi | |
+| ON1 | `GET /store/order/{orderId}` | Olmayan sipariş | DS | 404 | |
+| ON2 | `GET /store/order/{orderId}` | Sayısal olmayan id (`abc`) | DS | 400 | |
+| ON3 | `POST /store/order` | `quantity` = `-1` ve `0` | SD | ❓ Belirtim sınır tanımlamıyor, gözlemlenecek | |
+| ON4 | `POST /store/order` | Geçersiz `status` (`shipped`) | DS | 405 | |
+| ON5 | `DELETE /store/order/{orderId}` | Olmayan siparişi sil | DS | 404 | |
+
+## User
+
+| ID | Uç nokta | Senaryo | Teknik | Beklenen | Test fonksiyonu |
+|---|---|---|---|---|---|
+| U1 | `POST /user` | Kullanıcı oluştur | DG, ŞD | 200, `user` şemasına uygun | |
+| U2 | `POST /user/createWithList` | İki kullanıcıyı toplu oluştur | DG | 200, ikisi de okunabilir | |
+| U3 | `PUT /user/{username}` | Kullanıcıyı güncelle | DG | Değişiklik kalıcı | |
+| U4 | `DELETE /user/{username}` | Kullanıcıyı sil, sonra oku | DG | ❓ 200 → 404 | |
+| U5 | `GET /user/login` | Doğru bilgilerle giriş | DS | 200 | |
+| U6 | `GET /user/logout` | Çıkış | DS | 200 | |
+| UN1 | `GET /user/{username}` | Olmayan kullanıcı | DS | 404 | |
+| UN2 | `GET /user/login` | Yanlış şifreyle giriş | DS, GÜ | 400 | |
+| UN3 | `GET /user/{username}` | Yanıtta `password` alanı bulunmamalı | GÜ | Alan yok (OWASP API3:2023) | |
+
+---
+
+## Uç nokta kapsamı (planlanan)
+
+| Grup | Uç nokta | Senaryo ile kapsanan |
+|---|---|---|
+| Pet | 8 | 8 |
+| Store | 4 | 4 |
+| User | 7 | 7 |
+| **Toplam** | **19** | **19 (%100)** |
+
+Gerçekleşen kapsam, test çalıştırması sonunda otomatik olarak ölçülecektir.
