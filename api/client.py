@@ -37,3 +37,23 @@ class PetstoreClient:
 
     def delete_pet(self, pet_id):
         return self._request("DELETE", f"/pet/{pet_id}")
+
+    def update_pet_with_form(self, pet_id, name=None, status=None):
+        params = {}
+        if name is not None:
+            params["name"] = name
+        if status is not None:
+            params["status"] = status
+        return self._request("POST", f"/pet/{pet_id}", params=params)
+
+    def find_pets_by_tags(self, tags):
+        # Liste verilirse requests bunu ?tags=a&tags=b biçiminde gönderir
+        return self._request("GET", "/pet/findByTags", params={"tags": tags})
+
+    def upload_image(self, pet_id, data):
+        return self._request(
+            "POST",
+            f"/pet/{pet_id}/uploadImage",
+            data=data,
+            headers={"Content-Type": "application/octet-stream"},
+        )

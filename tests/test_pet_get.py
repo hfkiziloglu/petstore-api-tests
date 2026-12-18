@@ -12,19 +12,24 @@ def test_var_olan_hayvan_getirilir(client):
     assert pet["id"] == 1
 
 
-def test_duruma_gore_listelenen_tum_hayvanlar_semaya_uyar(client):
-    response = client.find_pets_by_status("available")
+# P6
+@pytest.mark.parametrize("status", ["available", "pending", "sold"])
+def test_duruma_gore_listelenen_tum_hayvanlar_semaya_uyar(client, pet_factory, status):
+    # Hazır veriye güvenmek yerine bu durumda kendi hayvanımızı ekliyoruz
+    bizim_pet = pet_factory(status=status)
+
+    response = client.find_pets_by_status(status)
 
     assert response.status_code == 200
     pets = response.json()
-    assert len(pets) > 0, "En az bir 'available' hayvan bekleniyordu"
+    assert bizim_pet["id"] in [p.get("id") for p in pets], "Eklenen hayvan sonuçlarda yok"
 
     hatalar = []
     for pet in pets:
         for hata in schema_errors(pet, "pet"):
             hatalar.append(f"id={pet.get('id')} -> {hata}")
-        if pet.get("status") != "available":
-            hatalar.append(f"id={pet.get('id')} -> status '{pet.get('status')}', 'available' bekleniyordu")
+        if pet.get("status") != status:
+            hatalar.append(f"id={pet.get('id')} -> status '{pet.get('status')}', '{status}' bekleniyordu")
 
     assert not hatalar, f"{len(pets)} hayvandan bazıları beklentiye uymuyor:\n" + "\n".join(hatalar)
 

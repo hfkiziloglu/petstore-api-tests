@@ -26,13 +26,13 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 | ID | Uç nokta | Senaryo | Teknik | Beklenen | Test fonksiyonu |
 |---|---|---|---|---|---|
 | P1 | `POST /pet` | Geçerli hayvan ekle | DG, ŞD | 200, gövde = gönderilen | `test_eklenen_hayvan_id_ile_getirilir` |
-| P2 | `PUT /pet` | Hayvanı güncelle, tekrar oku | DG | 200, değişiklik kalıcı | |
-| P3 | `POST /pet/{petId}` | Form ile güncelle (`name`, `status`) | DG | ❓ 200, değişiklik kalıcı | |
-| P4 | `DELETE /pet/{petId}` | Hayvanı sil, sonra oku | DG | ❓ 200 → 404 | |
-| P5 | Pet uç noktaları | Tam yaşam döngüsü: ekle → oku → güncelle → oku → sil → oku | DG | Her adım doğru | |
-| P6 | `GET /pet/findByStatus` | Üç durum için ayrı ayrı listele | DS, ŞD | 200, her kayıt istenen durumda | `test_duruma_gore_listelenen_tum_hayvanlar_semaya_uyar` (yalnızca `available`) |
-| P7 | `GET /pet/findByTags` | Eklenen etiketle ara | DS | 200, eklenen hayvan sonuçlarda | |
-| P8 | `POST /pet/{petId}/uploadImage` | Hayvana resim yükle | DS | 200 | |
+| P2 | `PUT /pet` | Hayvanı güncelle, tekrar oku | DG | 200, değişiklik kalıcı | `test_hayvan_put_ile_guncellenir` |
+| P3 | `POST /pet/{petId}` | Form ile güncelle (`name`, `status`) | DG | ❓ 200, değişiklik kalıcı | `test_hayvan_form_ile_guncellenir` |
+| P4 | `DELETE /pet/{petId}` | Hayvanı sil, sonra oku | DG | ❓ 200 → 404 | `test_silinen_hayvan_artik_bulunamaz` |
+| P5 | Pet uç noktaları | Tam yaşam döngüsü: ekle → oku → güncelle → oku → sil → oku | DG | Her adım doğru | `test_hayvan_yasam_dongusu` |
+| P6 | `GET /pet/findByStatus` | Üç durum için ayrı ayrı listele | DS, ŞD | 200, her kayıt istenen durumda | `test_duruma_gore_listelenen_tum_hayvanlar_semaya_uyar` (3 durum, parametrize) |
+| P7 | `GET /pet/findByTags` | Eklenen etiketle ara | DS | 200, eklenen hayvan sonuçlarda | `test_etikete_gore_arama_eklenen_hayvani_bulur` |
+| P8 | `POST /pet/{petId}/uploadImage` | Hayvana resim yükle | DS | 200 | `test_hayvana_resim_yuklenir` |
 | P9 | `GET /pet/{petId}` | Var olan hayvanı oku | DS, ŞD | 200, şemaya uygun | `test_var_olan_hayvan_getirilir` |
 | N1 | `POST /pet` | Zorunlu `name` eksik | DS | 405 | |
 | N2 | `POST /pet` | Zorunlu `photoUrls` eksik | DS | 405 | |

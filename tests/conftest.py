@@ -18,16 +18,32 @@ def client():
 
 
 @pytest.fixture
-def created_pet(client):
-    """Test için sunucuda yeni bir hayvan oluşturur, test bitince siler."""
-    # Hazırlık (setup)
-    pet = new_pet()
-    response = client.add_pet(pet)
-    assert response.status_code == 200, (
-        f"Hazırlık başarısız: hayvan eklenemedi ({response.status_code}): {response.text}"
-    )
+def pet_factory(client):
+    """Teste, istediği kadar hayvan oluşturabileceği bir fonksiyon verir.
 
-    yield pet  # test burada çalışır
+    Örnek: pet_factory(status="sold")
+    Test bitince oluşturulan tüm hayvanlar silinir.
+    """
+    olusturulanlar = []
+
+    def _olustur(**overrides):
+        # Hazırlık (setup)
+        pet = new_pet(**overrides)
+        response = client.add_pet(pet)
+        assert response.status_code == 200, (
+            f"Hazırlık başarısız: hayvan eklenemedi ({response.status_code}): {response.text}"
+        )
+        olusturulanlar.append(pet["id"])
+        return pet
+
+    yield _olustur  # test burada çalışır
 
     # Temizlik (teardown): test başarısız olsa bile çalışır
-    client.delete_pet(pet["id"])
+    for pet_id in olusturulanlar:
+        client.delete_pet(pet_id)
+
+
+@pytest.fixture
+def created_pet(pet_factory):
+    """Test için tek bir hayvan oluşturur (test bitince silinir)."""
+    return pet_factory()
