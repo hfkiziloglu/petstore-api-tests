@@ -15,7 +15,9 @@ def _load_validator(schema_name):
     with open(SCHEMA_DIR / f"{schema_name}.json", encoding="utf-8") as f:
         schema = json.load(f)
     Draft202012Validator.check_schema(schema)  # şemanın kendisi geçerli mi?
-    return Draft202012Validator(schema)
+    # FORMAT_CHECKER olmadan "format": "date-time" gibi kurallar denetlenmez,
+    # yalnızca belgeleme amaçlı kabul edilir.
+    return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
 def schema_errors(data, schema_name):

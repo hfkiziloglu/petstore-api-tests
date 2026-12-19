@@ -23,8 +23,10 @@ API düzeltilirse test `XPASS(strict)` vererek kırmızıya döner ve işaretin 
 | B3 | Hata mesajı ve `Server` başlığı iç teknoloji bilgisi sızdırıyor | Tüm API | Düşük | Güvenlik – gizlilik | — (gözlem) |
 | B4 | Belirtim, başarılı yanıtı (200) tanımlamıyor | `POST /pet/{petId}`, `DELETE /pet/{petId}` | Düşük | Uyumluluk – birlikte çalışabilirlik | `test_hayvan_form_ile_guncellenir`, `test_silinen_hayvan_artik_bulunamaz` |
 | B5 | Zorunlu alanlar (`name`, `photoUrls`) doğrulanmıyor | `POST /pet` | Yüksek | İşlevsel uygunluk – işlevsel doğruluk | `test_zorunlu_alan_eksikse_hayvan_eklenmez` |
-| B6 | `status` enum değeri doğrulanmıyor, geçersiz değer kaydediliyor | `POST /pet` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_status_ile_hayvan_eklenmez` |
-| B7 | Olmayan hayvanı silme isteği 200 "Pet deleted" döndürüyor | `DELETE /pet/{petId}` | Düşük | İşlevsel uygunluk – işlevsel doğruluk | `test_olmayan_hayvan_silinemez` |
+| B6 | `status` enum değerleri doğrulanmıyor, geçersiz değer kaydediliyor | `POST /pet`, `POST /store/order` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_status_ile_hayvan_eklenmez`, `test_gecersiz_status_ile_siparis_verilmez` |
+| B7 | Olmayan kaydı silme isteği 404 yerine 200 döndürüyor | `DELETE /pet/{petId}`, `DELETE /store/order/{orderId}` | Düşük (Pet), Orta (Order) | İşlevsel uygunluk – işlevsel doğruluk | `test_olmayan_hayvan_silinemez`, `test_olmayan_siparis_silinemez` |
+| B8 | Envanter, belirtimin aksine hayvanları değil sipariş miktarlarını sayıyor | `GET /store/inventory` | Orta | İşlevsel uygunluk – işlevsel doğruluk | `test_envanter_eklenen_hayvani_sayar` |
+| B9 | Sipariş miktarı doğrulanmıyor; negatif miktar envanteri negatife düşürüyor | `POST /store/order` → `GET /store/inventory` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_miktarla_siparis_verilmez`, `test_negatif_miktar_envanteri_bozmamali` |
 
 ---
 
@@ -135,7 +137,7 @@ Gerçekleşen: **200**, sunucu eksik alanı sessizce `"photoUrls": []` ile doldu
 
 ---
 
-## B6: `status` enum değeri doğrulanmıyor
+## B6: `status` enum değerleri doğrulanmıyor
 
 **Önem:** Yüksek
 
@@ -154,9 +156,11 @@ Content-Type: application/json
 
 **Etki:** Veritabanına geçersiz veri girer (veri bütünlüğü ihlali). Kayıt hiçbir `findByStatus` sorgusunda görünmez, yani sistemde "kayıp" hâle gelir.
 
+**Aynı hata, sipariş kaynağında:** `POST /store/order` gövdesinde `"status": "shipped"` (izin verilenler: `placed`, `approved`, `delivered`) gönderildiğinde de yanıt **200** olur ve değer kaydedilir. Belirtim bu durum için `405: Invalid input` tanımlar. Kök sebep ortak olduğundan iki durum tek bulgu olarak kaydedilmiştir.
+
 ---
 
-## B7: Olmayan hayvanı silme başarılı görünüyor
+## B7: Olmayan kaydı silme başarılı görünüyor
 
 **Önem:** Düşük
 
@@ -170,6 +174,63 @@ DELETE /api/v3/pet/<var olmayan rastgele id>
 
 **Etki:** İstemci, silmek istediği kaydın hiç var olmadığını öğrenemez. Örneğin yanlış id ile yapılan bir silme işlemi başarılı görünür.
 
+**Aynı hata, sipariş kaynağında (Orta):**
+```http
+DELETE /api/v3/store/order/<var olmayan rastgele id>
+```
+Gerçekleşen: **200**, boş gövde. Bu uç nokta için belirtimde `404: Order not found` **açıkça tanımlıdır**. Bu nedenle sipariş kısmı, makul beklentiden sapma değil, doğrudan **sözleşme ihlalidir** ve önemi Orta olarak belirlenmiştir.
+
+---
+
+## B8: Envanter, belirtimin tarif ettiği şeyi saymıyor
+
+**Önem:** Orta
+
+**Belirtimdeki dayanak:** `GET /store/inventory`: *"Returns pet inventories by status"*
+
+**Gözlem**
+
+| Adım | Envanter yanıtı |
+|---|---|
+| Başlangıç | `{"approved":50, "placed":100, "delivered":50}` |
+| `status: sold` olan bir hayvan eklendi | Değişmedi, `sold` anahtarı yok |
+| `quantity: 5`, `status: placed` olan bir sipariş verildi | `placed`: 100 → **105** |
+| Sipariş silindi | `placed`: 105 → 100 |
+
+**Gerçekleşen:** Uç nokta, hayvanları hayvan durumuna göre (`available`, `pending`, `sold`) saymak yerine **sipariş miktarlarını sipariş durumuna göre** toplamaktadır.
+
+**Beklenen:** Belirtimdeki tanıma uygun olarak hayvan durumlarına göre sayım.
+
+**Nasıl bulundu:** Yanıt, envanter şemasına (`{metin: negatif olmayan tamsayı}`) tamamen uyduğu için şema doğrulama bu hatayı **yakalayamaz**. Hata, metamorfik ilişki testiyle bulunmuştur: *"`sold` durumunda bir hayvan eklenince `sold` sayısı tam 1 artmalıdır."*
+
+---
+
+## B9: Sipariş miktarı doğrulanmıyor ve envanter bozulabiliyor
+
+**Önem:** Yüksek
+
+**Belirtimdeki dayanak:** Belirtim `quantity` için bir alt sınır tanımlamaz (yalnızca `int32`). Beklenti, iş mantığına dayanır: Sıfır veya negatif adetli sipariş anlamsızdır. `POST /store/order` için `405: Invalid input` tanımlıdır.
+
+**Yeniden üretme (a): Geçersiz miktar kabul ediliyor**
+```http
+POST /api/v3/store/order
+Content-Type: application/json
+
+{"id": 931461043041, "petId": 424783056753, "quantity": -1, "status": "placed", "complete": false}
+```
+Gerçekleşen: **200**, sipariş kaydedilir. `quantity: 0` için de sonuç aynıdır.
+
+**Yeniden üretme (b): Zincirleme etki (B8 ile birlikte)**
+
+| Adım | Envanter yanıtı |
+|---|---|
+| Başlangıç | `{"approved":50, ...}` |
+| `quantity: -1000`, `status: approved` olan bir sipariş verildi | `"approved": -950` |
+
+**Etki:** Doğrulanmayan tek bir alan, raporlama uç noktasının ürettiği rakamları bozar. Envanter **negatif** değer gösterir ve envanter şemasındaki `minimum: 0` kuralını ihlal eder. Gerçek bir sistemde stok raporları sahte siparişlerle manipüle edilebilir.
+
+Bu bulgu, tek başına düşük önemli görünen iki davranışın (doğrulanmayan miktar ve envanterin sipariş miktarlarını toplaması) birleşerek yüksek önemli bir soruna dönüştüğünü gösteren bir **hata zincirleme** (*bug chaining*) örneğidir.
+
 ---
 
 ## Genel değerlendirme
@@ -177,3 +238,17 @@ DELETE /api/v3/pet/<var olmayan rastgele id>
 Sunucu **sözdizimi** hatalarını yakalamaktadır: Bozuk JSON gövde (N5) ve sayısal olmayan id (N4, N11) doğru şekilde reddedilir.
 Ancak **anlam** hatalarını yakalamamaktadır: Zorunlu alan (B5) ve izin verilen değer (B6) kontrolleri yapılmaz.
 Kısacası, ayrıştırılabilen her JSON gövde içeriği denetlenmeden kaydedilmektedir.
+Bu kalıp Pet ve Order kaynaklarında aynıdır (B5, B6, B9).
+
+Farklı test teknikleri farklı hata türlerini yakalamıştır:
+
+| Teknik | Yakaladığı bulgular |
+|---|---|
+| Denklik sınıfları (olumsuz senaryolar) | B5, B6, B7 |
+| Sınır değer analizi | B9 |
+| İçerik türü ve başlık kontrolleri | B1, B2, B3 |
+| Belirtim incelemesi | B4 |
+| Metamorfik ilişki | B8 |
+| Şema doğrulama (zincirleme senaryoda) | B9 (b) |
+
+Şema doğrulama yanıtın **biçimini** denetler, **anlamını** denetleyemez. B8'deki yanıt şemaya tamamen uymasına rağmen yanlıştır ve yalnızca metamorfik test tarafından yakalanmıştır.

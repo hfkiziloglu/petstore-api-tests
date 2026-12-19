@@ -63,3 +63,17 @@ class PetstoreClient:
             data=data,
             headers={"Content-Type": "application/octet-stream"},
         )
+
+    # ---------- Store ----------
+
+    def get_inventory(self):
+        return self._request("GET", "/store/inventory")
+
+    def place_order(self, order):
+        return self._request("POST", "/store/order", json=order)
+
+    def get_order(self, order_id):
+        return self._request("GET", f"/store/order/{order_id}")
+
+    def delete_order(self, order_id):
+        return self._request("DELETE", f"/store/order/{order_id}")

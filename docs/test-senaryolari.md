@@ -12,6 +12,7 @@ Toplam **19 uç nokta**: Pet 8, Store 4, User 7.
 | **DG** | Durum geçişi (*state transition*) | Kaydın yaşam döngüsü izlenir: oluştur → oku → güncelle → sil |
 | **ŞD** | Şema doğrulama | Yanıt, belirtimden türetilen JSON şemasına karşı denetlenir |
 | **GÜ** | Güvenlik | Kimlik doğrulama ve veri ifşası kontrolleri |
+| **Metamorfik ilişki** | *Metamorphic relation* | Doğru sonucu bilmeden iki çağrının sonuçları arasındaki ilişki denetlenir |
 
 **Beklenen** sütunu belirtimdeki yanıt kodlarından alınmıştır. Belirtimin bir durumu tanımlamadığı yerlerde
 (❓) makul beklenti yazılmış ve gerekçesi bulgular belgesinde açıklanmıştır.
@@ -53,15 +54,17 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 
 | ID | Uç nokta | Senaryo | Teknik | Beklenen | Test fonksiyonu |
 |---|---|---|---|---|---|
-| O1 | `POST /store/order` | Sipariş ver | DG, ŞD | 200, `order` şemasına uygun | |
-| O2 | `GET /store/order/{orderId}` | Siparişi id ile oku | DG | 200, gönderilenle aynı | |
-| O3 | `DELETE /store/order/{orderId}` | Siparişi sil, sonra oku | DG | ❓ 200 → 404 | |
-| O4 | `GET /store/inventory` | Envanteri al | DS | 200, `{durum: tamsayı}` nesnesi | |
-| ON1 | `GET /store/order/{orderId}` | Olmayan sipariş | DS | 404 | |
-| ON2 | `GET /store/order/{orderId}` | Sayısal olmayan id (`abc`) | DS | 400 | |
-| ON3 | `POST /store/order` | `quantity` = `-1` ve `0` | SD | ❓ Belirtim sınır tanımlamıyor, gözlemlenecek | |
-| ON4 | `POST /store/order` | Geçersiz `status` (`shipped`) | DS | 405 | |
-| ON5 | `DELETE /store/order/{orderId}` | Olmayan siparişi sil | DS | 404 | |
+| O1 | `POST /store/order` | Sipariş ver | DG, ŞD | 200, `order` şemasına uygun | `test_siparis_verilir` |
+| O2 | `GET /store/order/{orderId}` | Siparişi id ile oku | DG | 200, gönderilenle aynı | `test_siparis_id_ile_getirilir` |
+| O3 | `DELETE /store/order/{orderId}` | Siparişi sil, sonra oku | DG | ❓ 200 → 404 | `test_silinen_siparis_artik_bulunamaz` |
+| O4 | `GET /store/inventory` | Envanteri al | DS, ŞD | 200, `{durum: tamsayı}` nesnesi | `test_envanter_semaya_uyar` |
+| O5 | `GET /store/inventory` | `sold` hayvan eklenince `sold` sayısı tam 1 artar | Metamorfik ilişki | Sayı +1 | `test_envanter_eklenen_hayvani_sayar` (xfail: B8) |
+| ON1 | `GET /store/order/{orderId}` | Olmayan sipariş | DS | 404 | `test_olmayan_siparis_404_doner` |
+| ON2 | `GET /store/order/{orderId}` | Sayısal olmayan id (`abc`) | DS | 400 | `test_sayisal_olmayan_siparis_id_400_doner` |
+| ON3 | `POST /store/order` | `quantity` = `-1` ve `0` | SD | ❓ 405 (belirtim sınır tanımlamıyor; sıfır ve negatif miktar iş mantığına aykırı) | `test_gecersiz_miktarla_siparis_verilmez[ON3-*]` (xfail: B9) |
+| ON4 | `POST /store/order` | Geçersiz `status` (`shipped`) | DS | 405 | `test_gecersiz_status_ile_siparis_verilmez` (xfail: B6) |
+| ON5 | `DELETE /store/order/{orderId}` | Olmayan siparişi sil | DS | 404 | `test_olmayan_siparis_silinemez` (xfail: B7) |
+| ON6 | `POST /store/order` → `GET /store/inventory` | Negatif miktarlı sipariş sonrası envanter negatife düşmemeli | SD, ŞD (zincirleme) | Envanter değerleri ≥ 0 | `test_negatif_miktar_envanteri_bozmamali` (xfail: B9) |
 
 ## User
 

@@ -5,7 +5,7 @@ import os
 import pytest
 
 from api.client import PetstoreClient
-from api.test_data import new_pet
+from api.test_data import new_order, new_pet
 
 DEFAULT_BASE_URL = "http://localhost:8080/api/v3"
 
@@ -47,3 +47,23 @@ def pet_factory(client):
 def created_pet(pet_factory):
     """Test için tek bir hayvan oluşturur (test bitince silinir)."""
     return pet_factory()
+
+
+@pytest.fixture
+def order_factory(client):
+    """Teste sipariş oluşturan bir fonksiyon verir; test bitince siparişler silinir."""
+    olusturulanlar = []
+
+    def _olustur(**overrides):
+        order = new_order(**overrides)
+        response = client.place_order(order)
+        assert response.status_code == 200, (
+            f"Hazırlık başarısız: sipariş verilemedi ({response.status_code}): {response.text}"
+        )
+        olusturulanlar.append(order["id"])
+        return order
+
+    yield _olustur
+
+    for order_id in olusturulanlar:
+        client.delete_order(order_id)

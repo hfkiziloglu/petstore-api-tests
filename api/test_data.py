@@ -5,6 +5,7 @@ Testler sabit id'ler (ör. 12345) kullanmaz; böylece aynı sunucuda
 """
 
 import random
+from datetime import datetime, timezone
 
 
 def unique_id():
@@ -28,3 +29,18 @@ def new_pet(**overrides):
     }
     pet.update(overrides)
     return pet
+
+
+def new_order(**overrides):
+    """Geçerli bir Order sözlüğü döndürür. Örnek: new_order(status="approved")"""
+    order = {
+        "id": unique_id(),
+        "petId": unique_id(),
+        "quantity": 1,
+        # Milisaniye hassasiyetinde, UTC (Z) bir tarih: 2026-12-19T10:00:00.000Z
+        "shipDate": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "status": "placed",
+        "complete": False,
+    }
+    order.update(overrides)
+    return order
