@@ -44,3 +44,24 @@ def new_order(**overrides):
     }
     order.update(overrides)
     return order
+
+
+def new_user(**overrides):
+    """Benzersiz kullanıcı adıyla geçerli bir User sözlüğü döndürür.
+
+    Şifre yalnızca test ortamı için üretilmiş sahte bir değerdir.
+    """
+    user_id = unique_id()
+    username = f"test-user-{user_id}"
+    user = {
+        "id": user_id,
+        "username": username,
+        "firstName": "Test",
+        "lastName": "Kullanici",
+        "email": f"{username}@example.com",
+        "password": f"test-sifre-{user_id}",
+        "phone": "555-000-0000",
+        "userStatus": 1,
+    }
+    user.update(overrides)
+    return user

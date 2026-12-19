@@ -70,19 +70,21 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 
 | ID | Uç nokta | Senaryo | Teknik | Beklenen | Test fonksiyonu |
 |---|---|---|---|---|---|
-| U1 | `POST /user` | Kullanıcı oluştur | DG, ŞD | 200, `user` şemasına uygun | |
-| U2 | `POST /user/createWithList` | İki kullanıcıyı toplu oluştur | DG | 200, ikisi de okunabilir | |
-| U3 | `PUT /user/{username}` | Kullanıcıyı güncelle | DG | Değişiklik kalıcı | |
-| U4 | `DELETE /user/{username}` | Kullanıcıyı sil, sonra oku | DG | ❓ 200 → 404 | |
-| U5 | `GET /user/login` | Doğru bilgilerle giriş | DS | 200 | |
-| U6 | `GET /user/logout` | Çıkış | DS | 200 | |
-| UN1 | `GET /user/{username}` | Olmayan kullanıcı | DS | 404 | |
-| UN2 | `GET /user/login` | Yanlış şifreyle giriş | DS, GÜ | 400 | |
-| UN3 | `GET /user/{username}` | Yanıtta `password` alanı bulunmamalı | GÜ | Alan yok (OWASP API3:2023) | |
+| U1 | `POST /user` | Kullanıcı oluştur | DG, ŞD | 200, `user` şemasına uygun | `test_kullanici_olusturulur` |
+| U2 | `POST /user/createWithList` | İki kullanıcıyı toplu oluştur | DG | 200, ikisi de okunabilir | `test_kullanicilar_liste_ile_toplu_olusturulur` |
+| U3 | `PUT /user/{username}` | Kullanıcıyı güncelle | DG | Değişiklik kalıcı | `test_kullanici_guncellenir` |
+| U4 | `DELETE /user/{username}` | Kullanıcıyı sil, sonra oku | DG | ❓ 200 → 404 | `test_silinen_kullanici_artik_bulunamaz` |
+| U5 | `GET /user/login` | Doğru bilgilerle giriş | DS | 200 + `X-Rate-Limit`, `X-Expires-After` başlıkları | `test_dogru_bilgilerle_giris_yapilir` |
+| U6 | `GET /user/logout` | Çıkış | DS | 200 | `test_cikis_yapilir` |
+| UN1 | `GET /user/{username}` | Olmayan kullanıcı | DS | 404 | `test_olmayan_kullanici_404_doner` |
+| UN2 | `GET /user/login` | Yanlış şifreyle giriş | DS, GÜ | 400 | `test_yanlis_sifreyle_giris_reddedilir` (xfail: B10) |
+| UN2b | `GET /user/login` | Var olmayan kullanıcıyla giriş | DS, GÜ | 400 | `test_olmayan_kullaniciyla_giris_reddedilir` (xfail: B10) |
+| UN3 | `GET /user/{username}` | Yanıtta `password` alanı bulunmamalı | GÜ | Alan yok (OWASP API3:2023) | `test_kullanici_yanitinda_sifre_bulunmaz` (xfail: B11) |
+| UN4 | `DELETE /user/{username}` | Olmayan kullanıcıyı sil | DS | 404 | `test_olmayan_kullanici_silinemez` (xfail: B7) |
 
 ---
 
-## Uç nokta kapsamı (planlanan)
+## Uç nokta kapsamı (gerçekleşen)
 
 | Grup | Uç nokta | Senaryo ile kapsanan |
 |---|---|---|
@@ -91,4 +93,4 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 | User | 7 | 7 |
 | **Toplam** | **19** | **19 (%100)** |
 
-Gerçekleşen kapsam, test çalıştırması sonunda otomatik olarak ölçülecektir.
+Her uç nokta en az bir otomatik testle çalıştırılmaktadır. Kapsamın test çalıştırması sırasında otomatik ölçümü Aşama B'de eklenecektir.

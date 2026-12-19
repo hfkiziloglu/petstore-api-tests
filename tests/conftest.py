@@ -5,7 +5,7 @@ import os
 import pytest
 
 from api.client import PetstoreClient
-from api.test_data import new_order, new_pet
+from api.test_data import new_order, new_pet, new_user
 
 DEFAULT_BASE_URL = "http://localhost:8080/api/v3"
 
@@ -67,3 +67,23 @@ def order_factory(client):
 
     for order_id in olusturulanlar:
         client.delete_order(order_id)
+
+
+@pytest.fixture
+def user_factory(client):
+    """Teste kullanıcı oluşturan bir fonksiyon verir; test bitince kullanıcılar silinir."""
+    olusturulanlar = []
+
+    def _olustur(**overrides):
+        user = new_user(**overrides)
+        response = client.create_user(user)
+        assert response.status_code == 200, (
+            f"Hazırlık başarısız: kullanıcı oluşturulamadı ({response.status_code}): {response.text}"
+        )
+        olusturulanlar.append(user["username"])
+        return user
+
+    yield _olustur
+
+    for username in olusturulanlar:
+        client.delete_user(username)

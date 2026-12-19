@@ -77,3 +77,29 @@ class PetstoreClient:
 
     def delete_order(self, order_id):
         return self._request("DELETE", f"/store/order/{order_id}")
+
+    # ---------- User ----------
+
+    def create_user(self, user):
+        return self._request("POST", "/user", json=user)
+
+    def create_users_with_list(self, users):
+        return self._request("POST", "/user/createWithList", json=users)
+
+    def get_user(self, username):
+        return self._request("GET", f"/user/{username}")
+
+    def update_user(self, username, user):
+        return self._request("PUT", f"/user/{username}", json=user)
+
+    def delete_user(self, username):
+        return self._request("DELETE", f"/user/{username}")
+
+    def login(self, username, password):
+        # Belirtim gereği kimlik bilgileri URL parametresi olarak gönderilir (bkz. B12)
+        return self._request(
+            "GET", "/user/login", params={"username": username, "password": password}
+        )
+
+    def logout(self):
+        return self._request("GET", "/user/logout")

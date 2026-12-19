@@ -10,7 +10,8 @@ API düzeltilirse test `XPASS(strict)` vererek kırmızıya döner ve işaretin 
 
 | Derece | Tanım |
 |---|---|
-| **Yüksek** | Geçersiz verinin kalıcı olarak kaydedilmesi veya veri bütünlüğünün bozulması |
+| **Kritik** | Kimlik doğrulamanın atlatılması veya yetkisiz erişim |
+| **Yüksek** | Geçersiz verinin kalıcı olarak kaydedilmesi, veri bütünlüğünün bozulması veya hassas verinin ifşası |
 | **Orta** | İstemcilerin yanıtı doğru işleyememesine yol açan sözleşme ihlali |
 | **Düşük** | Tutarsızlık, yanıltıcı mesaj, belgeleme eksiği veya düşük riskli bilgi ifşası |
 
@@ -24,9 +25,12 @@ API düzeltilirse test `XPASS(strict)` vererek kırmızıya döner ve işaretin 
 | B4 | Belirtim, başarılı yanıtı (200) tanımlamıyor | `POST /pet/{petId}`, `DELETE /pet/{petId}` | Düşük | Uyumluluk – birlikte çalışabilirlik | `test_hayvan_form_ile_guncellenir`, `test_silinen_hayvan_artik_bulunamaz` |
 | B5 | Zorunlu alanlar (`name`, `photoUrls`) doğrulanmıyor | `POST /pet` | Yüksek | İşlevsel uygunluk – işlevsel doğruluk | `test_zorunlu_alan_eksikse_hayvan_eklenmez` |
 | B6 | `status` enum değerleri doğrulanmıyor, geçersiz değer kaydediliyor | `POST /pet`, `POST /store/order` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_status_ile_hayvan_eklenmez`, `test_gecersiz_status_ile_siparis_verilmez` |
-| B7 | Olmayan kaydı silme isteği 404 yerine 200 döndürüyor | `DELETE /pet/{petId}`, `DELETE /store/order/{orderId}` | Düşük (Pet), Orta (Order) | İşlevsel uygunluk – işlevsel doğruluk | `test_olmayan_hayvan_silinemez`, `test_olmayan_siparis_silinemez` |
+| B7 | Olmayan kaydı silme isteği 404 yerine 200 döndürüyor (üç kaynakta sistematik) | `DELETE /pet/{petId}`, `DELETE /store/order/{orderId}`, `DELETE /user/{username}` | Düşük (Pet), Orta (Order, User) | İşlevsel uygunluk – işlevsel doğruluk | `test_olmayan_hayvan_silinemez`, `test_olmayan_siparis_silinemez`, `test_olmayan_kullanici_silinemez` |
 | B8 | Envanter, belirtimin aksine hayvanları değil sipariş miktarlarını sayıyor | `GET /store/inventory` | Orta | İşlevsel uygunluk – işlevsel doğruluk | `test_envanter_eklenen_hayvani_sayar` |
 | B9 | Sipariş miktarı doğrulanmıyor; negatif miktar envanteri negatife düşürüyor | `POST /store/order` → `GET /store/inventory` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_miktarla_siparis_verilmez`, `test_negatif_miktar_envanteri_bozmamali` |
+| B10 | Giriş, kimlik bilgilerini doğrulamıyor; her kullanıcı adı ve şifreyle oturum açılıyor | `GET /user/login` | **Kritik** | Güvenlik – özgünlük (authenticity) | `test_yanlis_sifreyle_giris_reddedilir`, `test_olmayan_kullaniciyla_giris_reddedilir` |
+| B11 | Kullanıcı yanıtı şifreyi açık metin olarak ifşa ediyor | `GET /user/{username}` | Yüksek | Güvenlik – gizlilik | `test_kullanici_yanitinda_sifre_bulunmaz` |
+| B12 | Belirtim, kimlik bilgilerini URL parametresi olarak taşıyor | `GET /user/login` | Orta | Güvenlik – gizlilik | — (belirtim incelemesi) |
 
 ---
 
@@ -160,7 +164,7 @@ Content-Type: application/json
 
 ---
 
-## B7: Olmayan kaydı silme başarılı görünüyor
+## B7: Olmayan kaydı silme başarılı görünüyor (sistematik)
 
 **Önem:** Düşük
 
@@ -179,6 +183,10 @@ DELETE /api/v3/pet/<var olmayan rastgele id>
 DELETE /api/v3/store/order/<var olmayan rastgele id>
 ```
 Gerçekleşen: **200**, boş gövde. Bu uç nokta için belirtimde `404: Order not found` **açıkça tanımlıdır**. Bu nedenle sipariş kısmı, makul beklentiden sapma değil, doğrudan **sözleşme ihlalidir** ve önemi Orta olarak belirlenmiştir.
+
+**Aynı hata, kullanıcı kaynağında (Orta):** `DELETE /user/<var olmayan kullanıcı adı>` isteği de **200** ve boş gövde döndürür. Belirtimde `404: User not found` açıkça tanımlıdır.
+
+**Değerlendirme:** Hatanın üç kaynağın üçünde de görülmesi, bunun tekil bir kusur değil, API genelinde silme işlemlerinin varlık kontrolü yapmadan uygulandığını gösteren **sistematik** bir sorun olduğunu ortaya koyar.
 
 ---
 
@@ -233,12 +241,81 @@ Bu bulgu, tek başına düşük önemli görünen iki davranışın (doğrulanma
 
 ---
 
+## B10: Giriş uç noktası kimlik bilgilerini doğrulamıyor
+
+**Önem:** Kritik · **OWASP API Security Top 10 (2023):** API2 – Broken Authentication
+
+**Belirtimdeki dayanak:** `GET /user/login` için `400: Invalid username/password supplied`
+
+**Yeniden üretme (a): Var olan kullanıcı, yanlış şifre**
+```http
+GET /api/v3/user/login?username=test-user-<id>&password=kesinlikle-yanlis-sifre
+```
+Gerçekleşen: **200**, `Logged in user session: 6983876361303117824`
+
+**Yeniden üretme (b): Var olmayan kullanıcı**
+```http
+GET /api/v3/user/login?username=yok-<rastgele>&password=herhangi-bir-sifre
+```
+Gerçekleşen: **200**, `Logged in user session: 7673812369147791360`
+
+**Beklenen:** Her iki durumda da 400, oturum açılmaması.
+
+**Etki:** Kimlik doğrulama fiilen devre dışıdır. Herhangi bir kullanıcı adı ve şifreyle oturum açılabilir. (b) durumunda saldırganın geçerli bir kullanıcı adı bilmesine bile gerek yoktur. Başarılı girişte gönderilen `X-Rate-Limit: 5000` başlığı da, doğrulama yapılmadığı için anlamını yitirir.
+
+---
+
+## B11: Kullanıcı yanıtı şifreyi açık metin olarak ifşa ediyor
+
+**Önem:** Yüksek · **OWASP API Security Top 10 (2023):** API3 – Broken Object Property Level Authorization
+
+**Belirtimdeki dayanak:** `components.schemas.User` şeması `password` alanını içerir ve `GET /user/{username}` bu şemayı döndürür. Yani ifşa, belirtimin kendisinde de tanımlıdır.
+
+**Yeniden üretme**
+```http
+GET /api/v3/user/test-user-719965276547
+```
+**Gerçekleşen**
+```json
+{"id": 719965276547, "username": "test-user-719965276547", ..., "password": "test-sifre-719965276547", ...}
+```
+**Beklenen:** Yanıt `password` alanını içermemelidir. Şifre yalnızca yazma işlemlerinde kabul edilmeli (`writeOnly`), okuma işlemlerinde asla döndürülmemelidir.
+
+**Etki:**
+- Kullanıcı adını bilen herkes, kimlik doğrulaması gerekmeden o kullanıcının şifresini okuyabilir
+- Şifrenin gönderildiği hâliyle geri dönmesi, sunucunun şifreleri özetlenmiş (*hash*) değil **açık metin** olarak sakladığını gösterir. Veritabanı sızıntısında tüm şifreler doğrudan ele geçer. Kullanıcılar aynı şifreyi başka sistemlerde de kullanıyorsa etki bu API'nin dışına taşar
+
+---
+
+## B12: Belirtim kimlik bilgilerini URL parametresi olarak taşıyor
+
+**Önem:** Orta · Tür: **belirtim tasarım hatası** (test ile değil, belirtim incelemesiyle bulunmuştur)
+
+**Belirtimdeki dayanak:** `GET /user/login`, `username` ve `password` değerlerini `in: query` parametresi olarak tanımlar.
+
+**Etki:** URL'ler; sunucu erişim loglarına, ara sunucu (proxy) kayıtlarına, tarayıcı geçmişine ve `Referer` başlıklarına düşer. Şifre bu kayıtlarda açık metin olarak birikir.
+
+**Öneri:** Giriş, kimlik bilgilerini istek gövdesinde taşıyan bir `POST` isteği olarak tanımlanmalıdır.
+
+---
+
+## Hata zincirleri
+
+Bazı bulgular tek başına değerlendirildiğinde olduğundan daha az önemli görünür. Birleştiklerinde ise etkileri büyür:
+
+| Zincir | Birleşik etki |
+|---|---|
+| **B9 + B8** | Doğrulanmayan sipariş miktarı (B9) ile sipariş miktarlarını toplayan envanter (B8) birleşince, tek bir istekle envanter raporu negatife düşürülebilir |
+| **B11 + B10** | Şifre okunabilir (B11), üstelik giriş zaten şifre kontrolü yapmaz (B10). Kullanıcı hesapları fiilen korumasızdır |
+
+---
+
 ## Genel değerlendirme
 
 Sunucu **sözdizimi** hatalarını yakalamaktadır: Bozuk JSON gövde (N5) ve sayısal olmayan id (N4, N11) doğru şekilde reddedilir.
 Ancak **anlam** hatalarını yakalamamaktadır: Zorunlu alan (B5) ve izin verilen değer (B6) kontrolleri yapılmaz.
 Kısacası, ayrıştırılabilen her JSON gövde içeriği denetlenmeden kaydedilmektedir.
-Bu kalıp Pet ve Order kaynaklarında aynıdır (B5, B6, B9).
+Bu kalıp Pet ve Order kaynaklarında aynıdır (B5, B6, B9). Aynı "kontrol eksikliği" giriş uç noktasında da görülür: Kimlik bilgileri de denetlenmez (B10).
 
 Farklı test teknikleri farklı hata türlerini yakalamıştır:
 
@@ -247,8 +324,9 @@ Farklı test teknikleri farklı hata türlerini yakalamıştır:
 | Denklik sınıfları (olumsuz senaryolar) | B5, B6, B7 |
 | Sınır değer analizi | B9 |
 | İçerik türü ve başlık kontrolleri | B1, B2, B3 |
-| Belirtim incelemesi | B4 |
+| Belirtim incelemesi | B4, B12 |
 | Metamorfik ilişki | B8 |
+| Güvenlik senaryoları | B10, B11 |
 | Şema doğrulama (zincirleme senaryoda) | B9 (b) |
 
 Şema doğrulama yanıtın **biçimini** denetler, **anlamını** denetleyemez. B8'deki yanıt şemaya tamamen uymasına rağmen yanlıştır ve yalnızca metamorfik test tarafından yakalanmıştır.
