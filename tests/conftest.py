@@ -44,6 +44,9 @@ def client(request):
 @pytest.hookimpl(optionalhook=True)
 def pytest_metadata(metadata):
     """Rapordaki 'Environment' tablosuna test ortamı bilgilerini ekler (pytest-metadata)."""
+    # pytest-metadata bazı ortam değişkenlerini kendiliğinden ekler; makineye özgü
+    # yollar paylaşılan raporda yer almamalı.
+    metadata.pop("JAVA_HOME", None)
     metadata["Test edilen adres"] = os.getenv("PETSTORE_BASE_URL", DEFAULT_BASE_URL)
     metadata["Petstore imajı"] = os.getenv("PETSTORE_IMAGE", "swaggerapi/petstore3:unstable")
 

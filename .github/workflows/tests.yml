@@ -1,0 +1,78 @@
+name: API Testleri
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # Actions sekmesinden elle çalıştırma
+
+# En az yetki ilkesi: iş akışı depoyu yalnızca okuyabilir
+permissions:
+  contents: read
+
+# Aynı dala art arda push yapılırsa eski çalışma iptal edilir
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Etiket (:unstable) değişebilir; digest imajın içeriğine bağlı, değişmez bir parmak izidir.
+  # Böylece CI her zaman bulguların tespit edildiği aynı sürüme karşı test eder.
+  PETSTORE_IMAGE: swaggerapi/petstore3@sha256:7013040e865d642be5ddafd113116710acdb16addb0c4c59d29f0a6d68d2aa93
+  PETSTORE_BASE_URL: http://localhost:8080/api/v3
+
+jobs:
+  test:
+    name: pytest (Petstore v3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Test edilen sistem: her çalıştırmada temiz bir Petstore konteyneri
+    services:
+      petstore:
+        image: swaggerapi/petstore3@sha256:7013040e865d642be5ddafd113116710acdb16addb0c4c59d29f0a6d68d2aa93
+        ports:
+          - 8080:8080
+
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v7
+
+      - name: Python 3.13 kur
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements.txt
+
+      - name: Petstore'un hazır olmasını bekle
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf "$PETSTORE_BASE_URL/openapi.json" > /dev/null; then
+              echo "Petstore hazır ($((i * 2)) sn)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Petstore 60 saniyede hazır olmadı" >&2
+          exit 1
+
+      - name: Testleri çalıştır
+        run: pytest
+
+      - name: Kapsam raporunu çalışma özetine ekle
+        if: always()
+        run: |
+          if [ -f reports/coverage.md ]; then
+            cat reports/coverage.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Raporları yükle
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-raporlari
+          path: reports/
+          retention-days: 30
