@@ -27,27 +27,27 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 |---|---|---|---|---|---|
 | P1 | `POST /pet` | Geçerli hayvan ekle | DG, ŞD | 200, gövde = gönderilen | `test_eklenen_hayvan_id_ile_getirilir` |
 | P2 | `PUT /pet` | Hayvanı güncelle, tekrar oku | DG | 200, değişiklik kalıcı | `test_hayvan_put_ile_guncellenir` |
-| P3 | `POST /pet/{petId}` | Form ile güncelle (`name`, `status`) | DG | ❓ 200, değişiklik kalıcı | `test_hayvan_form_ile_guncellenir` |
-| P4 | `DELETE /pet/{petId}` | Hayvanı sil, sonra oku | DG | ❓ 200 → 404 | `test_silinen_hayvan_artik_bulunamaz` |
+| P3 | `POST /pet/{petId}` | Form ile güncelle (`name`, `status`) | DG | ❓ 200, değişiklik kalıcı | `test_hayvan_form_ile_guncellenir` (bulgu: B4) |
+| P4 | `DELETE /pet/{petId}` | Hayvanı sil, sonra oku | DG | ❓ 200 → 404 | `test_silinen_hayvan_artik_bulunamaz` (bulgu: B4) |
 | P5 | Pet uç noktaları | Tam yaşam döngüsü: ekle → oku → güncelle → oku → sil → oku | DG | Her adım doğru | `test_hayvan_yasam_dongusu` |
 | P6 | `GET /pet/findByStatus` | Üç durum için ayrı ayrı listele | DS, ŞD | 200, her kayıt istenen durumda | `test_duruma_gore_listelenen_tum_hayvanlar_semaya_uyar` (3 durum, parametrize) |
 | P7 | `GET /pet/findByTags` | Eklenen etiketle ara | DS | 200, eklenen hayvan sonuçlarda | `test_etikete_gore_arama_eklenen_hayvani_bulur` |
 | P8 | `POST /pet/{petId}/uploadImage` | Hayvana resim yükle | DS | 200 | `test_hayvana_resim_yuklenir` |
 | P9 | `GET /pet/{petId}` | Var olan hayvanı oku | DS, ŞD | 200, şemaya uygun | `test_var_olan_hayvan_getirilir` |
-| N1 | `POST /pet` | Zorunlu `name` eksik | DS | 405 | |
-| N2 | `POST /pet` | Zorunlu `photoUrls` eksik | DS | 405 | |
-| N3 | `POST /pet` | Geçersiz `status` (`flying`) | DS | 405 | |
-| N4 | `POST /pet` | Yanlış tip (`"id": "abc"`) | DS | 400 / 405 | |
-| N5 | `POST /pet` | Bozuk JSON gövde | DS | 400 | |
-| N6 | `PUT /pet` | Olmayan hayvanı güncelle | DS | 404 | |
-| N7 | `DELETE /pet/{petId}` | Olmayan hayvanı sil | DS | ❓ 404 | |
-| N8 | `GET /pet/findByStatus` | Geçersiz durum değeri | DS | 400 | |
+| N1 | `POST /pet` | Zorunlu `name` eksik | DS | 405 | `test_zorunlu_alan_eksikse_hayvan_eklenmez[name]` (xfail: B5) |
+| N2 | `POST /pet` | Zorunlu `photoUrls` eksik | DS | 405 | `test_zorunlu_alan_eksikse_hayvan_eklenmez[photoUrls]` (xfail: B5) |
+| N3 | `POST /pet` | Geçersiz `status` (`flying`) | DS | 405 | `test_gecersiz_status_ile_hayvan_eklenmez` (xfail: B6) |
+| N4 | `POST /pet` | Yanlış tip (`"id": "abc"`) | DS | 400 / 405 | `test_yanlis_tipte_id_ile_hayvan_eklenmez` |
+| N5 | `POST /pet` | Bozuk JSON gövde | DS | 400 | `test_bozuk_json_govde_400_doner` |
+| N6 | `PUT /pet` | Olmayan hayvanı güncelle | DS | 404 | `test_olmayan_hayvan_guncellenemez` |
+| N7 | `DELETE /pet/{petId}` | Olmayan hayvanı sil | DS | ❓ 404 | `test_olmayan_hayvan_silinemez` (xfail: B7) |
+| N8 | `GET /pet/findByStatus` | Geçersiz durum değeri | DS | 400 | `test_gecersiz_status_ile_listeleme_400_doner` |
 | N9 | `GET /pet/{petId}` | Olmayan hayvanı oku | DS | 404 | `test_olmayan_hayvan_404_doner` |
 | N10 | `GET /pet/{petId}` | 404 yanıtının gövdesi geçerli JSON olmalı | DS | `Content-Type` ile gövde uyumlu | `test_404_govdesi_gecerli_json_olmali` (xfail: B1) |
 | N11 | `GET /pet/{petId}` | Sayısal olmayan id (`abc`) | DS | 400 | `test_gecersiz_id_400_doner` |
-| S1 | `GET /pet/{petId}` | `0` ve `-1` | SD | 404 | |
-| S2 | `GET /pet/{petId}` | `9223372036854775807` (int64 en büyük) | SD | 404 | |
-| S3 | `GET /pet/{petId}` | `9223372036854775808` (int64 + 1) | SD | 400 | |
+| S1 | `GET /pet/{petId}` | `0` ve `-1` | SD | 404 | `test_sinir_degerlerde_hayvan_okuma[S1-*]` |
+| S2 | `GET /pet/{petId}` | `9223372036854775807` (int64 en büyük) | SD | 404 | `test_sinir_degerlerde_hayvan_okuma[S2-*]` |
+| S3 | `GET /pet/{petId}` | `9223372036854775808` (int64 + 1) | SD | 400 | `test_sinir_degerlerde_hayvan_okuma[S3-*]` |
 
 ## Store
 

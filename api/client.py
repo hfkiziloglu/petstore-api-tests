@@ -32,6 +32,12 @@ class PetstoreClient:
     def add_pet(self, pet):
         return self._request("POST", "/pet", json=pet)
 
+    def add_pet_raw(self, body):
+        """Gövdeyi olduğu gibi gönderir; bozuk JSON gibi olumsuz senaryolar için."""
+        return self._request(
+            "POST", "/pet", data=body, headers={"Content-Type": "application/json"}
+        )
+
     def update_pet(self, pet):
         return self._request("PUT", "/pet", json=pet)
 
