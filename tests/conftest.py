@@ -1,20 +1,50 @@
 """pytest fixture'ları. pytest bu dosyayı otomatik olarak yükler."""
 
 import os
+from pathlib import Path
 
 import pytest
+import requests
 
 from api.client import PetstoreClient
+from api.coverage import kapsam_hesapla, ozet_satiri, raporlari_yaz
 from api.test_data import new_order, new_pet, new_user
 
 DEFAULT_BASE_URL = "http://localhost:8080/api/v3"
+RAPOR_KLASORU = Path(__file__).parent.parent / "reports"
+KAPSAM_ANAHTARI = pytest.StashKey[dict]()
 
 
 @pytest.fixture(scope="session")
-def client():
-    """Tüm test oturumu boyunca paylaşılan tek bir API istemcisi."""
+def client(request):
+    """Tüm test oturumu boyunca paylaşılan tek bir API istemcisi.
+
+    Oturum sonunda yapılan çağrılar belirtimle karşılaştırılır ve kapsam raporu yazılır.
+    """
     base_url = os.getenv("PETSTORE_BASE_URL", DEFAULT_BASE_URL)
-    return PetstoreClient(base_url)
+    istemci = PetstoreClient(base_url)
+
+    yield istemci
+
+    # Oturum sonu: kapsam raporu
+    try:
+        spec = istemci.session.get(f"{istemci.base_url}/openapi.json", timeout=istemci.timeout).json()
+    except (requests.RequestException, ValueError) as hata:
+        print(f"\nKapsam raporu üretilemedi, belirtim okunamadı: {hata}")
+        return
+    sonuc = kapsam_hesapla(spec, istemci.cagrilar)
+    raporlari_yaz(sonuc, RAPOR_KLASORU)
+    request.config.stash[KAPSAM_ANAHTARI] = sonuc
+
+
+def pytest_terminal_summary(terminalreporter, config):
+    """pytest çıktısının sonuna kapsam özetini ekler."""
+    sonuc = config.stash.get(KAPSAM_ANAHTARI, None)
+    if sonuc is None:
+        return
+    terminalreporter.write_sep("-", "API kapsamı")
+    terminalreporter.write_line(ozet_satiri(sonuc))
+    terminalreporter.write_line(f"Ayrıntı: {RAPOR_KLASORU / 'coverage.md'}")
 
 
 @pytest.fixture
@@ -39,8 +69,9 @@ def pet_factory(client):
     yield _olustur  # test burada çalışır
 
     # Temizlik (teardown): test başarısız olsa bile çalışır
-    for pet_id in olusturulanlar:
-        client.delete_pet(pet_id)
+    with client.olcum_disi():
+        for pet_id in olusturulanlar:
+            client.delete_pet(pet_id)
 
 
 @pytest.fixture
@@ -65,8 +96,9 @@ def order_factory(client):
 
     yield _olustur
 
-    for order_id in olusturulanlar:
-        client.delete_order(order_id)
+    with client.olcum_disi():
+        for order_id in olusturulanlar:
+            client.delete_order(order_id)
 
 
 @pytest.fixture
@@ -85,5 +117,6 @@ def user_factory(client):
 
     yield _olustur
 
-    for username in olusturulanlar:
-        client.delete_user(username)
+    with client.olcum_disi():
+        for username in olusturulanlar:
+            client.delete_user(username)

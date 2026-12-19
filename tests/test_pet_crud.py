@@ -70,7 +70,8 @@ def test_hayvan_yasam_dongusu(client):
         r = client.get_pet(pet["id"])
         assert r.status_code == 404, f"6. adım (oku): silinen hayvan hâlâ dönüyor ({r.status_code})"
     finally:
-        client.delete_pet(pet["id"])  # test yarıda kalsa bile çöp bırakma
+        with client.olcum_disi():
+            client.delete_pet(pet["id"])  # test yarıda kalsa bile çöp bırakma
 
 
 # P7

@@ -27,8 +27,9 @@ def temizlenecek_siparisler(client):
     """Olumsuz bir istek yanlışlıkla kabul edilirse oluşan siparişi test sonunda siler."""
     idler = []
     yield idler
-    for order_id in idler:
-        client.delete_order(order_id)
+    with client.olcum_disi():
+        for order_id in idler:
+            client.delete_order(order_id)
 
 
 # ---------- Olumlu senaryolar ----------

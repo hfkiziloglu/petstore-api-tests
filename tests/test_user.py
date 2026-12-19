@@ -20,8 +20,9 @@ def temizlenecek_kullanicilar(client):
     """Fabrika dışında oluşturulan kullanıcıları test sonunda siler."""
     adlar = []
     yield adlar
-    for username in adlar:
-        client.delete_user(username)
+    with client.olcum_disi():
+        for username in adlar:
+            client.delete_user(username)
 
 
 # ---------- Olumlu senaryolar ----------

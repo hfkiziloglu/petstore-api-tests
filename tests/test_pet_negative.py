@@ -13,8 +13,9 @@ def temizlenecek_idler(client):
     """Olumsuz bir istek yanlışlıkla kabul edilirse oluşan kaydı test sonunda siler."""
     idler = []
     yield idler
-    for pet_id in idler:
-        client.delete_pet(pet_id)
+    with client.olcum_disi():
+        for pet_id in idler:
+            client.delete_pet(pet_id)
 
 
 B5 = pytest.mark.xfail(reason="B5: zorunlu alanlar doğrulanmıyor", strict=True)

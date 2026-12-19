@@ -4,6 +4,8 @@ Testler HTTP ayrıntılarını (adres, başlıklar, zaman aşımı) bilmez;
 tüm istekler bu sınıf üzerinden gönderilir.
 """
 
+from contextlib import contextmanager
+
 import requests
 
 
@@ -15,16 +17,36 @@ class PetstoreClient:
         # ortak başlıkları tek yerde tutar.
         self.session = requests.Session()
         self.session.headers.update({"Accept": "application/json"})
+        # Kapsam ölçümü için her çağrının (metot, yol şablonu, durum kodu) kaydı
+        self.cagrilar = []
+        self._kayit_acik = True
 
-    def _request(self, method, path, **kwargs):
-        """Tüm isteklerin geçtiği tek kapı."""
-        url = f"{self.base_url}{path}"
-        return self.session.request(method, url, timeout=self.timeout, **kwargs)
+    def _request(self, method, template, path_params=None, **kwargs):
+        """Tüm isteklerin geçtiği tek kapı.
+
+        template, belirtimdeki yol şablonudur (ör. "/pet/{petId}"). Böylece /pet/1 ve
+        /pet/999 çağrıları kapsam ölçümünde aynı uç noktaya sayılır.
+        """
+        url = self.base_url + template.format(**(path_params or {}))
+        response = self.session.request(method, url, timeout=self.timeout, **kwargs)
+        if self._kayit_acik:
+            self.cagrilar.append((method, template, response.status_code))
+        return response
+
+    @contextmanager
+    def olcum_disi(self):
+        """Bu blok içindeki çağrılar kapsama sayılmaz (ör. test sonu temizliği)."""
+        onceki = self._kayit_acik
+        self._kayit_acik = False
+        try:
+            yield
+        finally:
+            self._kayit_acik = onceki
 
     # ---------- Pet ----------
 
     def get_pet(self, pet_id):
-        return self._request("GET", f"/pet/{pet_id}")
+        return self._request("GET", "/pet/{petId}", {"petId": pet_id})
 
     def find_pets_by_status(self, status):
         return self._request("GET", "/pet/findByStatus", params={"status": status})
@@ -42,7 +64,7 @@ class PetstoreClient:
         return self._request("PUT", "/pet", json=pet)
 
     def delete_pet(self, pet_id):
-        return self._request("DELETE", f"/pet/{pet_id}")
+        return self._request("DELETE", "/pet/{petId}", {"petId": pet_id})
 
     def update_pet_with_form(self, pet_id, name=None, status=None):
         params = {}
@@ -50,7 +72,7 @@ class PetstoreClient:
             params["name"] = name
         if status is not None:
             params["status"] = status
-        return self._request("POST", f"/pet/{pet_id}", params=params)
+        return self._request("POST", "/pet/{petId}", {"petId": pet_id}, params=params)
 
     def find_pets_by_tags(self, tags):
         # Liste verilirse requests bunu ?tags=a&tags=b biçiminde gönderir
@@ -59,7 +81,8 @@ class PetstoreClient:
     def upload_image(self, pet_id, data):
         return self._request(
             "POST",
-            f"/pet/{pet_id}/uploadImage",
+            "/pet/{petId}/uploadImage",
+            {"petId": pet_id},
             data=data,
             headers={"Content-Type": "application/octet-stream"},
         )
@@ -73,10 +96,10 @@ class PetstoreClient:
         return self._request("POST", "/store/order", json=order)
 
     def get_order(self, order_id):
-        return self._request("GET", f"/store/order/{order_id}")
+        return self._request("GET", "/store/order/{orderId}", {"orderId": order_id})
 
     def delete_order(self, order_id):
-        return self._request("DELETE", f"/store/order/{order_id}")
+        return self._request("DELETE", "/store/order/{orderId}", {"orderId": order_id})
 
     # ---------- User ----------
 
@@ -87,13 +110,13 @@ class PetstoreClient:
         return self._request("POST", "/user/createWithList", json=users)
 
     def get_user(self, username):
-        return self._request("GET", f"/user/{username}")
+        return self._request("GET", "/user/{username}", {"username": username})
 
     def update_user(self, username, user):
-        return self._request("PUT", f"/user/{username}", json=user)
+        return self._request("PUT", "/user/{username}", {"username": username}, json=user)
 
     def delete_user(self, username):
-        return self._request("DELETE", f"/user/{username}")
+        return self._request("DELETE", "/user/{username}", {"username": username})
 
     def login(self, username, password):
         # Belirtim gereği kimlik bilgileri URL parametresi olarak gönderilir (bkz. B12)
