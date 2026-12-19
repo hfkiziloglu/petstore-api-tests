@@ -37,6 +37,54 @@ def client(request):
     request.config.stash[KAPSAM_ANAHTARI] = sonuc
 
 
+# ---------- HTML raporu (pytest-html) ----------
+# optionalhook=True: pytest-html kurulu değilse bu hook'lar hata vermeden yok sayılır.
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_metadata(metadata):
+    """Rapordaki 'Environment' tablosuna test ortamı bilgilerini ekler (pytest-metadata)."""
+    metadata["Test edilen adres"] = os.getenv("PETSTORE_BASE_URL", DEFAULT_BASE_URL)
+    metadata["Petstore imajı"] = os.getenv("PETSTORE_IMAGE", "swaggerapi/petstore3:unstable")
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_html_report_title(report):
+    report.title = "Swagger Petstore REST API Test Raporu"
+
+
+# pytest-html 4.2.0, adres çubuğunu güncellerken window.history.pushState(..., unescape(url.href))
+# çağırır. unescape() UTF-8 bilmediği için yol Türkçe karakter içerdiğinde ("Yazılım") adres çift
+# kodlanır, tarayıcı bunu farklı bir dosya sayıp SecurityError fırlatır ve rapor boş kalır.
+# Bu script eklentinin kodundan önce çalışır: pushState başarısız olursa çağrıyı yalnızca
+# sorgu kısmıyla (?sort=...) tekrarlar; göreli adres her zaman geçerlidir.
+PUSHSTATE_DUZELTMESI = """<script>
+(function () {
+  var asil = window.history.pushState.bind(window.history);
+  window.history.pushState = function (durum, baslik, adres) {
+    try {
+      return asil(durum, baslik, adres);
+    } catch (hata) {
+      var s = String(adres), i = s.indexOf("?");
+      return asil(durum, baslik, i >= 0 ? s.slice(i) : undefined);
+    }
+  };
+})();
+</script>"""
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_html_results_summary(prefix, summary, postfix, session):
+    prefix.append(PUSHSTATE_DUZELTMESI)
+    sonuc = session.config.stash.get(KAPSAM_ANAHTARI, None)
+    if sonuc is not None:
+        prefix.append(f"<p><strong>API kapsamı:</strong> {ozet_satiri(sonuc)}</p>")
+    prefix.append(
+        "<p>Bilinen API hataları <em>Expected failures (xfail)</em> olarak gösterilir; "
+        "gerekçedeki B-numaraları <code>docs/bulgular.md</code> belgesine karşılık gelir.</p>"
+    )
+
+
 def pytest_terminal_summary(terminalreporter, config):
     """pytest çıktısının sonuna kapsam özetini ekler."""
     sonuc = config.stash.get(KAPSAM_ANAHTARI, None)
