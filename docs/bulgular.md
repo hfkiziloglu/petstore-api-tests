@@ -19,22 +19,25 @@ API düzeltilirse test `XPASS(strict)` vererek kırmızıya döner ve işaretin 
 
 | No | Bulgu | Uç nokta | Önem | ISO/IEC 25010 karakteristiği | Test |
 |---|---|---|---|---|---|
-| B1 | 404 yanıtında `Content-Type: application/json` ama gövde düz metin | `GET /pet/{petId}` | Orta | Uyumluluk – birlikte çalışabilirlik | `test_404_govdesi_gecerli_json_olmali` |
+| B1 | Hata yanıtlarında `Content-Type: application/json` ama gövde düz metin | `GET /pet/{petId}`, `POST /pet/{petId}` | Orta | Uyumluluk – birlikte çalışabilirlik | `test_404_govdesi_gecerli_json_olmali` |
 | B2 | Hata yanıt formatları tutarsız (400 JSON, 404 düz metin) | `GET /pet/{petId}` | Düşük | Uyumluluk – birlikte çalışabilirlik | — (gözlem) |
 | B3 | Hata mesajı ve `Server` başlığı iç teknoloji bilgisi sızdırıyor | Tüm API | Düşük | Güvenlik – gizlilik | — (gözlem) |
 | B4 | Belirtim, başarılı yanıtı (200) tanımlamıyor | `POST /pet/{petId}`, `DELETE /pet/{petId}` | Düşük | Uyumluluk – birlikte çalışabilirlik | `test_hayvan_form_ile_guncellenir`, `test_silinen_hayvan_artik_bulunamaz` |
-| B5 | Zorunlu alanlar (`name`, `photoUrls`) doğrulanmıyor | `POST /pet` | Yüksek | İşlevsel uygunluk – işlevsel doğruluk | `test_zorunlu_alan_eksikse_hayvan_eklenmez` |
-| B6 | `status` enum değerleri doğrulanmıyor, geçersiz değer kaydediliyor | `POST /pet`, `POST /store/order` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_status_ile_hayvan_eklenmez`, `test_gecersiz_status_ile_siparis_verilmez` |
+| B5 | Zorunlu alanlar (`name`, `photoUrls`) doğrulanmıyor | `POST /pet`, `PUT /pet` | Yüksek | İşlevsel uygunluk – işlevsel doğruluk | `test_zorunlu_alan_eksikse_hayvan_eklenmez`, `test_put_ile_zorunlu_alan_eksikse_guncellenmez` |
+| B6 | `status` enum değerleri doğrulanmıyor, geçersiz değer kaydediliyor | `POST /pet`, `POST /pet/{petId}`, `POST /store/order` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_status_ile_hayvan_eklenmez`, `test_form_ile_gecersiz_status_kabul_edilmez`, `test_gecersiz_status_ile_siparis_verilmez` |
 | B7 | Olmayan kaydı silme isteği 404 yerine 200 döndürüyor (üç kaynakta sistematik) | `DELETE /pet/{petId}`, `DELETE /store/order/{orderId}`, `DELETE /user/{username}` | Düşük (Pet), Orta (Order, User) | İşlevsel uygunluk – işlevsel doğruluk | `test_olmayan_hayvan_silinemez`, `test_olmayan_siparis_silinemez`, `test_olmayan_kullanici_silinemez` |
 | B8 | Envanter, belirtimin aksine hayvanları değil sipariş miktarlarını sayıyor | `GET /store/inventory` | Orta | İşlevsel uygunluk – işlevsel doğruluk | `test_envanter_eklenen_hayvani_sayar` |
 | B9 | Sipariş miktarı doğrulanmıyor; negatif miktar envanteri negatife düşürüyor | `POST /store/order` → `GET /store/inventory` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_miktarla_siparis_verilmez`, `test_negatif_miktar_envanteri_bozmamali` |
 | B10 | Giriş, kimlik bilgilerini doğrulamıyor; her kullanıcı adı ve şifreyle oturum açılıyor | `GET /user/login` | **Kritik** | Güvenlik – özgünlük (authenticity) | `test_yanlis_sifreyle_giris_reddedilir`, `test_olmayan_kullaniciyla_giris_reddedilir` |
 | B11 | Kullanıcı yanıtı şifreyi açık metin olarak ifşa ediyor | `GET /user/{username}` | Yüksek | Güvenlik – gizlilik | `test_kullanici_yanitinda_sifre_bulunmaz` |
 | B12 | Belirtim, kimlik bilgilerini URL parametresi olarak taşıyor | `GET /user/login` | Orta | Güvenlik – gizlilik | — (belirtim incelemesi) |
+| B13 | Belirtim geçersiz girdi için 405 tanımlıyor (anlamsal olarak yanlış); sunucu 400 döndürüyor | `POST /pet` | Düşük | Uyumluluk – birlikte çalışabilirlik | `test_bozuk_json_govde_400_doner`, `test_yanlis_tipte_id_ile_hayvan_eklenmez` (kapsam raporu) |
+| B14 | Belirtimde isteğe bağlı olan `name` parametresi sunucuda zorunlu | `POST /pet/{petId}` | Orta | Uyumluluk – birlikte çalışabilirlik | `test_form_ile_yalnizca_status_guncellenir` |
+| B15 | Form ile kısmi güncelleme, gönderilmeyen `status` alanını siliyor | `POST /pet/{petId}` | Yüksek | Güvenilirlik; Güvenlik – bütünlük | `test_form_ile_kismi_guncelleme_diger_alanlari_korur` |
 
 ---
 
-## B1: 404 yanıtının gövdesi `Content-Type` ile uyumsuz
+## B1: Hata yanıtlarının gövdesi `Content-Type` ile uyumsuz
 
 **Önem:** Orta
 
@@ -54,6 +57,8 @@ Pet not found
 **Beklenen:** Başlık JSON bildiriyorsa gövde geçerli JSON olmalıdır, ör. `{"code":404,"message":"Pet not found"}`.
 
 **Etki:** Başlığa güvenerek yanıtı JSON olarak ayrıştıran istemciler hata verir. Swagger arayüzü de "can't parse JSON" uyarısı gösterir. İstemci, `Accept: application/json` başlığını açıkça gönderse bile sonuç değişmez.
+
+**Başka bir örnek:** `POST /pet/{petId}?status=sold` (`name` olmadan, bkz. B14) isteği `400` döndürür. `Content-Type: application/json` başlığına rağmen gövde düz metindir: `No Name provided. Try again?`. Bu da sorunun tek bir uç noktaya özgü olmadığını gösterir.
 
 ---
 
@@ -139,6 +144,8 @@ Gerçekleşen: **200**, sunucu eksik alanı sessizce `"photoUrls": []` ile doldu
 - (a) Sunucunun kendi döndürdüğü yanıt, kendi şemasına aykırıdır. Bu kaydı okuyan istemciler zorunlu alanı bulamaz
 - (b) Sunucunun varsayılan değer ataması hatayı gizler. İstemci, verisinin eksik gittiğini öğrenemez
 
+**Aynı hata, güncellemede:** `PUT /pet` ile var olan bir hayvan `name` alanı olmadan gönderildiğinde de yanıt **200** olur. Belirtim bu durum için `405: Validation exception` tanımlar.
+
 ---
 
 ## B6: `status` enum değerleri doğrulanmıyor
@@ -160,7 +167,11 @@ Content-Type: application/json
 
 **Etki:** Veritabanına geçersiz veri girer (veri bütünlüğü ihlali). Kayıt hiçbir `findByStatus` sorgusunda görünmez, yani sistemde "kayıp" hâle gelir.
 
-**Aynı hata, sipariş kaynağında:** `POST /store/order` gövdesinde `"status": "shipped"` (izin verilenler: `placed`, `approved`, `delivered`) gönderildiğinde de yanıt **200** olur ve değer kaydedilir. Belirtim bu durum için `405: Invalid input` tanımlar. Kök sebep ortak olduğundan iki durum tek bulgu olarak kaydedilmiştir.
+**Aynı hata, sipariş kaynağında:** `POST /store/order` gövdesinde `"status": "shipped"` (izin verilenler: `placed`, `approved`, `delivered`) gönderildiğinde de yanıt **200** olur ve değer kaydedilir. Belirtim bu durum için `405: Invalid input` tanımlar.
+
+**Aynı hata, form ile güncellemede:** `POST /pet/{petId}?name=...&status=flying` isteği **200** döndürür ve kayıt `"status": "flying"` olarak güncellenir.
+
+Kök sebep ortak olduğundan üç durum tek bulgu olarak kaydedilmiştir.
 
 ---
 
@@ -299,6 +310,61 @@ GET /api/v3/user/test-user-719965276547
 
 ---
 
+## B13: Geçersiz girdi için belirtim ile sunucu farklı kod kullanıyor
+
+**Önem:** Düşük · Tür: **belirtim hatası + belirtim/uygulama uyumsuzluğu**
+
+**Belirtimdeki dayanak:** `POST /pet` için yalnızca `200` ve `405: Invalid input` tanımlıdır.
+
+**Gözlem**
+
+| İstek | Belirtime göre | Gerçekleşen |
+|---|---|---|
+| Bozuk JSON gövde (`{"name": "bozuk", `) | 405 | **400** |
+| Metin id (`"id": "abc"`) | 405 | **400** |
+
+**Değerlendirme:** Bu durumda sunucunun davranışı HTTP standardına daha uygundur. RFC 9110'a göre **405 Method Not Allowed**, hedef kaynağın istek metodunu desteklemediğini bildirir; geçersiz veri için doğru kod **400 Bad Request**'tir. Hata belirtimdedir: Doğrulama hataları için 405 kullanılması anlamsal olarak yanlıştır ve belirtim ile uygulama birbirini tutmamaktadır.
+
+**Nasıl bulundu:** Otomatik kapsam raporunun "belgelenmemiş kod" sütunu, `POST /pet` için gözlenen 400 kodunu işaretlemiştir.
+
+**Testlere etkisi:** Olumsuz testler isteğin **reddedildiğini** doğrular ve 400 ile 405'i birlikte kabul eder (`api/beklentiler.py`). Aksi hâlde, örneğin B5 ileride HTTP standardına uygun şekilde (400 ile) düzeltildiğinde, test 405 beklediği için kırmızı kalır ve düzeltme fark edilmezdi.
+
+---
+
+## B14: Belirtimde isteğe bağlı olan `name` parametresi sunucuda zorunlu
+
+**Önem:** Orta
+
+**Belirtimdeki dayanak:** `POST /pet/{petId}` parametreleri: `name` (`required: false`), `status` (`required: false`)
+
+**Yeniden üretme**
+```http
+POST /api/v3/pet/<var olan id>?status=sold
+```
+**Gerçekleşen:** **400**, gövde `No Name provided. Try again?` (JSON başlığıyla düz metin, bkz. B1)
+
+**Beklenen:** 200, yalnızca `status` alanının güncellenmesi.
+
+**Etki:** Belirtime güvenerek yalnızca durum güncellemesi yapmak isteyen istemciler başarısız olur. Hayvanın durumunu değiştirmek için adını da göndermek zorunda kalırlar.
+
+---
+
+## B15: Form ile kısmi güncelleme gönderilmeyen alanı siliyor
+
+**Önem:** Yüksek
+
+**Yeniden üretme**
+```http
+POST /api/v3/pet/<status değeri "available" olan bir hayvan>?name=yeni-ad
+```
+**Gerçekleşen:** **200**, yanıt ve kayıt: `{"id": ..., "name": "yeni-ad", "photoUrls": [], "tags": []}`. **`status` alanı kaybolmuştur.**
+
+**Beklenen:** Gönderilmeyen alanlar değişmeden kalmalıdır (`status: "available"`). Form ile güncelleme, doğası gereği **kısmi** bir güncellemedir.
+
+**Etki:** Sessiz veri kaybı. İstemci yalnızca adı değiştirdiğini düşünürken hayvanın satış durumu silinir. Durumu silinen hayvan hiçbir `findByStatus` sorgusunda görünmez (B6'daki "kayıp kayıt" sonucunun aynısı). İstek başarılı yanıt aldığı için hata fark edilmez.
+
+---
+
 ## Hata zincirleri
 
 Bazı bulgular tek başına değerlendirildiğinde olduğundan daha az önemli görünür. Birleştiklerinde ise etkileri büyür:
@@ -325,8 +391,15 @@ Farklı test teknikleri farklı hata türlerini yakalamıştır:
 | Sınır değer analizi | B9 |
 | İçerik türü ve başlık kontrolleri | B1, B2, B3 |
 | Belirtim incelemesi | B4, B12 |
+| Otomatik kapsam ölçümü (belgelenmemiş kod tespiti) | B13; B4 ve B7'yi de bağımsız olarak doğruladı |
 | Metamorfik ilişki | B8 |
 | Güvenlik senaryoları | B10, B11 |
 | Şema doğrulama (zincirleme senaryoda) | B9 (b) |
 
 Şema doğrulama yanıtın **biçimini** denetler, **anlamını** denetleyemez. B8'deki yanıt şemaya tamamen uymasına rağmen yanlıştır ve yalnızca metamorfik test tarafından yakalanmıştır.
+
+### Hata maskeleme: geçen ama hiçbir şey kanıtlamayan test
+
+`test_form_ile_gecersiz_status_kabul_edilmez` testinin ilk sürümü yalnızca geçersiz `status` gönderiyordu ve **geçti**. Sunucu isteği gerçekten reddetmişti, ancak sebep `status` değil, eksik `name` parametresiydi (B14). Yani test, doğrulamak istediği kontrolü hiç denemeden "başarılı" sonuç verdi. Bir hata (B14), başka bir hatanın (B6) görülmesini engelledi. Bu durum literatürde **hata maskeleme** (*error masking*) olarak bilinir.
+
+Durum, otomatik kapsam raporunun `POST /pet/{petId}` için işaretlediği belgelenmemiş `400` kodu sayesinde fark edildi. Test, yalnızca `status` alanı geçersiz olacak şekilde düzeltildi ve B6'nın bu uç noktada da var olduğu ortaya çıktı. Bu vakadan çıkan tasarım kuralı: **Olumsuz bir testte tek seferde yalnızca bir girdi bozulmalı, diğer tüm girdiler geçerli olmalıdır.**

@@ -4,6 +4,7 @@ from datetime import datetime
 
 import pytest
 
+from api.beklentiler import GECERSIZ_GIRDI_KODLARI
 from api.schema_validator import assert_matches_schema
 from api.test_data import new_order, unique_id
 
@@ -127,7 +128,7 @@ def test_gecersiz_miktarla_siparis_verilmez(client, temizlenecek_siparisler, mik
     response = client.place_order(order)
     temizlenecek_siparisler.append(order["id"])
 
-    assert response.status_code == 405, (
+    assert response.status_code in GECERSIZ_GIRDI_KODLARI, (
         f"quantity={miktar} kabul edildi ({response.status_code}): {response.text[:200]}"
     )
 
@@ -140,7 +141,7 @@ def test_gecersiz_status_ile_siparis_verilmez(client, temizlenecek_siparisler):
     response = client.place_order(order)
     temizlenecek_siparisler.append(order["id"])
 
-    assert response.status_code == 405, (
+    assert response.status_code in GECERSIZ_GIRDI_KODLARI, (
         f"Geçersiz status kabul edildi ({response.status_code}): {response.text[:200]}"
     )
 
@@ -169,3 +170,12 @@ def test_negatif_miktar_envanteri_bozmamali(client, temizlenecek_siparisler):
 
     envanter = client.get_inventory().json()
     assert_matches_schema(envanter, "inventory")  # şema: her değer >= 0
+
+
+# ON7: belirtim DELETE /store/order/{orderId} için "400: Invalid ID supplied" tanımlar
+def test_sayisal_olmayan_siparis_id_ile_silme_400_doner(client):
+    response = client.delete_order("abc")
+
+    assert response.status_code == 400, (
+        f"Metin id ile sipariş silme {response.status_code} döndü: {response.text[:200]}"
+    )

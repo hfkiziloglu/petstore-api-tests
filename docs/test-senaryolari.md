@@ -17,6 +17,17 @@ Toplam **19 uç nokta**: Pet 8, Store 4, User 7.
 **Beklenen** sütunu belirtimdeki yanıt kodlarından alınmıştır. Belirtimin bir durumu tanımlamadığı yerlerde
 (❓) makul beklenti yazılmış ve gerekçesi bulgular belgesinde açıklanmıştır.
 
+¹ **Reddedilmeli:** Belirtim geçersiz girdi için 405 tanımlar. HTTP standardında (RFC 9110) ise 405 "Method Not Allowed"
+anlamına gelir ve geçersiz veri için doğru kod 400'dür. Olumsuz testlerin asıl sorusu isteğin reddedilip reddedilmediği olduğundan
+iki kod da kabul edilir (`api/beklentiler.py` → `GECERSIZ_GIRDI_KODLARI`, bkz. bulgu B13).
+
+² **Düzeltme kaydı:** N5'in beklenen sonucu ilk sürümde "400 (belirtime göre)" olarak yazılmıştı. Belirtim `POST /pet` için
+400 tanımlamaz, yalnızca 405 tanımlar. Hata, otomatik kapsam raporunun "belgelenmemiş kod" sütunu sayesinde fark edilmiştir.
+
+³ **Düzeltme kaydı:** N15'in ilk sürümü yalnızca geçersiz `status` gönderiyordu ve geçti. Sunucu isteği reddetmişti, ancak sebep
+eksik `name` parametresiydi (B14). `status` kontrolü hiç denenmemişti (**hata maskeleme**). Test, `name` geçerli olacak şekilde
+düzeltildi ve B6'nın bu uç noktada da var olduğu ortaya çıktı. Kural: Olumsuz bir testte tek seferde yalnızca bir girdi bozulur.
+
 Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=True)` ile işaretlenir ve
 `reason` alanında bulgu numarası (B1, B2, …) yer alır.
 
@@ -35,17 +46,23 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 | P7 | `GET /pet/findByTags` | Eklenen etiketle ara | DS | 200, eklenen hayvan sonuçlarda | `test_etikete_gore_arama_eklenen_hayvani_bulur` |
 | P8 | `POST /pet/{petId}/uploadImage` | Hayvana resim yükle | DS | 200 | `test_hayvana_resim_yuklenir` |
 | P9 | `GET /pet/{petId}` | Var olan hayvanı oku | DS, ŞD | 200, şemaya uygun | `test_var_olan_hayvan_getirilir` |
-| N1 | `POST /pet` | Zorunlu `name` eksik | DS | 405 | `test_zorunlu_alan_eksikse_hayvan_eklenmez[name]` (xfail: B5) |
-| N2 | `POST /pet` | Zorunlu `photoUrls` eksik | DS | 405 | `test_zorunlu_alan_eksikse_hayvan_eklenmez[photoUrls]` (xfail: B5) |
-| N3 | `POST /pet` | Geçersiz `status` (`flying`) | DS | 405 | `test_gecersiz_status_ile_hayvan_eklenmez` (xfail: B6) |
-| N4 | `POST /pet` | Yanlış tip (`"id": "abc"`) | DS | 400 / 405 | `test_yanlis_tipte_id_ile_hayvan_eklenmez` |
-| N5 | `POST /pet` | Bozuk JSON gövde | DS | 400 | `test_bozuk_json_govde_400_doner` |
+| P10 | `POST /pet/{petId}` | Form ile yalnızca `name` güncelle; `status` korunmalı | DG | 200, gönderilmeyen alanlar değişmez | `test_form_ile_kismi_guncelleme_diger_alanlari_korur` (xfail: B15) |
+| P11 | `POST /pet/{petId}` | Form ile yalnızca `status` güncelle (`name` belirtimde isteğe bağlı) | DS | 200 | `test_form_ile_yalnizca_status_guncellenir` (xfail: B14) |
+| N1 | `POST /pet` | Zorunlu `name` eksik | DS | Reddedilmeli: 405 / 400 ¹ | `test_zorunlu_alan_eksikse_hayvan_eklenmez[name]` (xfail: B5) |
+| N2 | `POST /pet` | Zorunlu `photoUrls` eksik | DS | Reddedilmeli: 405 / 400 ¹ | `test_zorunlu_alan_eksikse_hayvan_eklenmez[photoUrls]` (xfail: B5) |
+| N3 | `POST /pet` | Geçersiz `status` (`flying`) | DS | Reddedilmeli: 405 / 400 ¹ | `test_gecersiz_status_ile_hayvan_eklenmez` (xfail: B6) |
+| N4 | `POST /pet` | Yanlış tip (`"id": "abc"`) | DS | Reddedilmeli: 405 / 400 ¹ | `test_yanlis_tipte_id_ile_hayvan_eklenmez` |
+| N5 | `POST /pet` | Bozuk JSON gövde | DS | Reddedilmeli: 405 / 400 ¹ ² | `test_bozuk_json_govde_400_doner` |
 | N6 | `PUT /pet` | Olmayan hayvanı güncelle | DS | 404 | `test_olmayan_hayvan_guncellenemez` |
 | N7 | `DELETE /pet/{petId}` | Olmayan hayvanı sil | DS | ❓ 404 | `test_olmayan_hayvan_silinemez` (xfail: B7) |
 | N8 | `GET /pet/findByStatus` | Geçersiz durum değeri | DS | 400 | `test_gecersiz_status_ile_listeleme_400_doner` |
 | N9 | `GET /pet/{petId}` | Olmayan hayvanı oku | DS | 404 | `test_olmayan_hayvan_404_doner` |
 | N10 | `GET /pet/{petId}` | 404 yanıtının gövdesi geçerli JSON olmalı | DS | `Content-Type` ile gövde uyumlu | `test_404_govdesi_gecerli_json_olmali` (xfail: B1) |
 | N11 | `GET /pet/{petId}` | Sayısal olmayan id (`abc`) | DS | 400 | `test_gecersiz_id_400_doner` |
+| N12 | `PUT /pet` | Metin id (`"id": "abc"`) ile güncelle | DS | 400 | `test_put_ile_metin_id_400_doner` |
+| N13 | `PUT /pet` | Zorunlu `name` eksik güncelleme | DS | Reddedilmeli: 405 / 400 ¹ | `test_put_ile_zorunlu_alan_eksikse_guncellenmez` (xfail: B5) |
+| N14 | `DELETE /pet/{petId}` | Sayısal olmayan id (`abc`) ile sil | DS | 400 | `test_sayisal_olmayan_id_ile_silme_400_doner` |
+| N15 | `POST /pet/{petId}` | Form ile geçersiz `status` (`flying`), `name` geçerli ³ | DS | Reddedilmeli: 405 / 400 ¹ | `test_form_ile_gecersiz_status_kabul_edilmez` (xfail: B6) |
 | S1 | `GET /pet/{petId}` | `0` ve `-1` | SD | 404 | `test_sinir_degerlerde_hayvan_okuma[S1-*]` |
 | S2 | `GET /pet/{petId}` | `9223372036854775807` (int64 en büyük) | SD | 404 | `test_sinir_degerlerde_hayvan_okuma[S2-*]` |
 | S3 | `GET /pet/{petId}` | `9223372036854775808` (int64 + 1) | SD | 400 | `test_sinir_degerlerde_hayvan_okuma[S3-*]` |
@@ -61,10 +78,11 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 | O5 | `GET /store/inventory` | `sold` hayvan eklenince `sold` sayısı tam 1 artar | Metamorfik ilişki | Sayı +1 | `test_envanter_eklenen_hayvani_sayar` (xfail: B8) |
 | ON1 | `GET /store/order/{orderId}` | Olmayan sipariş | DS | 404 | `test_olmayan_siparis_404_doner` |
 | ON2 | `GET /store/order/{orderId}` | Sayısal olmayan id (`abc`) | DS | 400 | `test_sayisal_olmayan_siparis_id_400_doner` |
-| ON3 | `POST /store/order` | `quantity` = `-1` ve `0` | SD | ❓ 405 (belirtim sınır tanımlamıyor; sıfır ve negatif miktar iş mantığına aykırı) | `test_gecersiz_miktarla_siparis_verilmez[ON3-*]` (xfail: B9) |
-| ON4 | `POST /store/order` | Geçersiz `status` (`shipped`) | DS | 405 | `test_gecersiz_status_ile_siparis_verilmez` (xfail: B6) |
+| ON3 | `POST /store/order` | `quantity` = `-1` ve `0` | SD | ❓ Reddedilmeli: 405 / 400 ¹ (belirtim sınır tanımlamıyor; sıfır ve negatif miktar iş mantığına aykırı) | `test_gecersiz_miktarla_siparis_verilmez[ON3-*]` (xfail: B9) |
+| ON4 | `POST /store/order` | Geçersiz `status` (`shipped`) | DS | Reddedilmeli: 405 / 400 ¹ | `test_gecersiz_status_ile_siparis_verilmez` (xfail: B6) |
 | ON5 | `DELETE /store/order/{orderId}` | Olmayan siparişi sil | DS | 404 | `test_olmayan_siparis_silinemez` (xfail: B7) |
 | ON6 | `POST /store/order` → `GET /store/inventory` | Negatif miktarlı sipariş sonrası envanter negatife düşmemeli | SD, ŞD (zincirleme) | Envanter değerleri ≥ 0 | `test_negatif_miktar_envanteri_bozmamali` (xfail: B9) |
+| ON7 | `DELETE /store/order/{orderId}` | Sayısal olmayan id (`abc`) ile sil | DS | 400 | `test_sayisal_olmayan_siparis_id_ile_silme_400_doner` |
 
 ## User
 
@@ -86,11 +104,25 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 
 ## Uç nokta kapsamı (gerçekleşen)
 
-| Grup | Uç nokta | Senaryo ile kapsanan |
-|---|---|---|
-| Pet | 8 | 8 |
-| Store | 4 | 4 |
-| User | 7 | 7 |
-| **Toplam** | **19** | **19 (%100)** |
+Kapsam, her test çalıştırmasında otomatik olarak ölçülür (`api/coverage.py`, çıktı: `reports/coverage.md`).
+Test sonundaki temizlik çağrıları ölçüme dahil edilmez, çünkü sonuçları doğrulanmaz.
 
-Her uç nokta en az bir otomatik testle çalıştırılmaktadır. Kapsamın test çalıştırması sırasında otomatik ölçümü Aşama B'de eklenecektir.
+| Ölçüt | Değer |
+|---|---|
+| İşlem kapsamı | **19/19 (%100)** |
+| Durum kodu kapsamı | **22/32 (%69)** |
+| Gözlenen ama belgelenmemiş kod | 6 |
+
+### Durum kodu kapsamının yorumu
+
+Kapsanmayan 10 belgelenmiş kodun sebepleri:
+
+| Sebep | Kodlar | Sayı |
+|---|---|---|
+| **API hatası engelliyor:** Testi var, ancak sunucu bu kodu hiç döndürmüyor (testler xfail) | `POST /pet` 405 (B5, B6) · `PUT /pet` 405 (B5) · `POST /pet/{petId}` 405 (B6) · `POST /store/order` 405 (B6, B9) · `DELETE /store/order/{orderId}` 404 (B7) · `DELETE /user/{username}` 404 (B7) · `GET /user/login` 400 (B10) | 7 |
+| **Belirtim tanımsız:** Belirtim "geçersiz" girdinin ne olduğunu tanımlamıyor | `GET /pet/findByTags` 400 ("geçersiz etiket") · `GET /user/{username}` 400 ve `DELETE /user/{username}` 400 ("geçersiz kullanıcı adı") | 3 |
+| **Eksik test** | — | 0 |
+
+Durum kodu kapsamı yalnızca test takımının eksiklerini değil, **test edilen sistemin hatalarını da** yansıtır.
+Sunucu belirtime uygun davransaydı, mevcut testler **29/32 (%91)** kapsama ulaşırdı. Kalan 3 kod,
+belirtimin kendi belirsizliği nedeniyle kara kutu yaklaşımıyla hedeflenemez.

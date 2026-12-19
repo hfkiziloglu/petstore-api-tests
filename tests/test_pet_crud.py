@@ -1,5 +1,7 @@
 """Pet uç noktaları için olumlu senaryolar ve CRUD akışları (P1–P5, P7, P8)."""
 
+import pytest
+
 from api.schema_validator import assert_matches_schema
 from api.test_data import new_pet, unique_id
 
@@ -93,3 +95,26 @@ def test_hayvana_resim_yuklenir(client, created_pet):
     response = client.upload_image(created_pet["id"], sahte_png)
 
     assert response.status_code == 200
+
+
+# P10
+@pytest.mark.xfail(reason="B15: form ile kısmi güncelleme gönderilmeyen alanı siliyor", strict=True)
+def test_form_ile_kismi_guncelleme_diger_alanlari_korur(client, created_pet):
+    response = client.update_pet_with_form(created_pet["id"], name=created_pet["name"] + "-yeni")
+
+    assert response.status_code == 200, f"Güncelleme başarısız ({response.status_code}): {response.text[:200]}"
+    okunan = client.get_pet(created_pet["id"]).json()
+    assert okunan.get("status") == created_pet["status"], (
+        f"Gönderilmeyen 'status' alanı korunmadı: {created_pet['status']!r} → {okunan.get('status')!r}"
+    )
+
+
+# P11: belirtimde name ve status isteğe bağlıdır (required: false)
+@pytest.mark.xfail(reason="B14: belirtimde isteğe bağlı olan name parametresi sunucuda zorunlu", strict=True)
+def test_form_ile_yalnizca_status_guncellenir(client, created_pet):
+    response = client.update_pet_with_form(created_pet["id"], status="sold")
+
+    assert response.status_code == 200, (
+        f"Yalnızca status ile güncelleme reddedildi ({response.status_code}): {response.text[:200]}"
+    )
+    assert client.get_pet(created_pet["id"]).json()["status"] == "sold"
