@@ -14,12 +14,14 @@ Seçim gerekçeleri:
 
 - **Literatürdeki yeri.** Kim vd. [2], 10 REST API test aracını 20 gerçek servis üzerinde karşılaştırmış ve *"Schemathesis is the
   next best black-box tool"* sonucuna varmıştır. Yani Schemathesis, kara kutu araçlar arasında EvoMasterBB'den sonra en
-  başarılı araçtır. Aynı çalışmaya göre Schemathesis, `cats` ve `gotswag` araçlarından da belirgin şekilde daha başarılıdır.
+  başarılı araçtır. Aynı çalışma, Schemathesis'in `cats` ve `got-swag` araçlarından belirgin şekilde daha başarılı olduğunu
+  başka bir rapora dayanarak belirttiği için bu iki aracı karşılaştırmaya almamıştır.
   Golmohammadi vd.'nin derlemesi [1] de Schemathesis'i, REST API'lerin anlamsal özelliklerini belirtimden türeten çalışmalara
   örnek gösterir.
 - **Yaklaşım uyumu.** Bu projenin test takımı da kara kutu yaklaşımını kullanır. Beyaz kutu bir araçla (ör. EvoMasterWB)
   yapılacak bir karşılaştırma, kaynak koda erişim gerektirdiği için adil olmazdı.
-- **Pratiklik.** Python ile yazılmıştır, `pip` ile kurulur ve tek komutla çalışır.
+- **Pratiklik.** Python ile yazılmıştır, `pip` ile kurulur ve yalnızca belirtimle, tek komutla çalışır. Bir diğer kara kutu
+  araç olan RESTest [3] ise belirtimin yanında YAML biçiminde ayrı bir test modeli (yapılandırma dosyası) kullanır.
 
 ## 2. Deney düzeneği
 
@@ -250,7 +252,6 @@ Art. 27, Nov. 2023, doi: 10.1145/3617175.
 Int. Symp. Softw. Testing Anal. (ISSTA '22)*, 2022, pp. 289–301, doi: 10.1145/3533767.3534401.
 
 [3] A. Martin-Lopez, S. Segura, and A. Ruiz-Cortés, "RESTest: Automated black-box testing of RESTful web APIs," in *Proc. 30th ACM
-SIGSOFT Int. Symp. Softw. Testing Anal. (ISSTA '21)*, 2021, doi: 10.1145/3460319.3469082.
+SIGSOFT Int. Symp. Softw. Testing Anal. (ISSTA '21)*, 2021, pp. 682–685, doi: 10.1145/3460319.3469082.
 
-[4] Z. Hatfield-Dodds and D. Dygalo, "Deriving semantics-aware fuzzers from web API schemas," in *Proc. IEEE/ACM 44th Int. Conf.
-Softw. Eng. (ICSE '22)*, 2022, pp. 345–346.
+[4] "Schemathesis," GitHub. [Çevrimiçi]. Mevcut: https://github.com/schemathesis/schemathesis [Erişim: 20 Aralık 2026].

@@ -1,6 +1,6 @@
 """Belirtim tabanlı (kara kutu) API kapsamı.
 
-İki ölçüt uygulanır (Martin-Lopez, Segura ve Ruiz-Cortés'in REST API kapsam ölçütlerinden):
+İki ölçüt uygulanır:
   - İşlem kapsamı: belirtimdeki her işlem (metot + yol) en az bir kez çağrıldı mı?
   - Durum kodu kapsamı: belirtimde belgelenen her yanıt kodu en az bir kez gözlendi mi?
 
