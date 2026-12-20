@@ -35,6 +35,10 @@ hedeflenemez" olarak sınıflandırılmıştı. Schemathesis bu kodu en basit s�
 
 Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=True)` ile işaretlenir ve
 `reason` alanında bulgu numarası (B1, B2, …) yer alır.
+İşaretler ayrıca `raises=AssertionError` içerir: Yalnızca bir doğrulama (`assert`) başarısız olursa test "beklenen başarısızlık"
+sayılır. Test kodunun kendisi bozulursa (ör. yanlış yazılmış bir metot adı → `AttributeError`) test `xfailed` değil `failed`
+olur. Bu kural olmadan bozuk bir test de `xfailed` görünür ve hiçbir şey denetlemediği fark edilmez. Bu durum deney sırasında
+gerçekten yaşanmış, ardından bilerek bozulan bir testle doğrulanmıştır.
 
 ---
 

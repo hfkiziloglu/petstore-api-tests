@@ -19,7 +19,7 @@ def temizlenecek_idler(client):
             client.delete_pet(pet_id)
 
 
-B5 = pytest.mark.xfail(reason="B5: zorunlu alanlar doğrulanmıyor", strict=True)
+B5 = pytest.mark.xfail(reason="B5: zorunlu alanlar doğrulanmıyor", strict=True, raises=AssertionError)
 
 
 # N1, N2
@@ -43,7 +43,7 @@ def test_zorunlu_alan_eksikse_hayvan_eklenmez(client, temizlenecek_idler, eksik_
 
 
 # N3
-@pytest.mark.xfail(reason="B6: status enum değeri doğrulanmıyor", strict=True)
+@pytest.mark.xfail(reason="B6: status enum değeri doğrulanmıyor", strict=True, raises=AssertionError)
 def test_gecersiz_status_ile_hayvan_eklenmez(client, temizlenecek_idler):
     pet = new_pet(status="flying")
 
@@ -88,7 +88,7 @@ def test_olmayan_hayvan_guncellenemez(client, temizlenecek_idler):
 
 
 # N7
-@pytest.mark.xfail(reason="B7: olmayan hayvanı silme 200 'Pet deleted' döndürüyor", strict=True)
+@pytest.mark.xfail(reason="B7: olmayan hayvanı silme 200 'Pet deleted' döndürüyor", strict=True, raises=AssertionError)
 def test_olmayan_hayvan_silinemez(client):
     response = client.delete_pet(unique_id())
 
@@ -137,7 +137,7 @@ def test_put_ile_metin_id_400_doner(client):
 
 
 # N13: belirtim PUT /pet için "405: Validation exception" tanımlar
-@pytest.mark.xfail(reason="B5: PUT işleminde de zorunlu alanlar doğrulanmıyor", strict=True)
+@pytest.mark.xfail(reason="B5: PUT işleminde de zorunlu alanlar doğrulanmıyor", strict=True, raises=AssertionError)
 def test_put_ile_zorunlu_alan_eksikse_guncellenmez(client, created_pet):
     eksik = {k: v for k, v in created_pet.items() if k != "name"}
 
@@ -158,7 +158,7 @@ def test_sayisal_olmayan_id_ile_silme_400_doner(client):
 
 
 # N15: belirtim POST /pet/{petId} için "405: Invalid input" tanımlar
-@pytest.mark.xfail(reason="B6: form ile güncellemede de status enum değeri doğrulanmıyor", strict=True)
+@pytest.mark.xfail(reason="B6: form ile güncellemede de status enum değeri doğrulanmıyor", strict=True, raises=AssertionError)
 def test_form_ile_gecersiz_status_kabul_edilmez(client, created_pet):
     # Tek seferde tek şey bozulur: name geçerli, yalnızca status geçersiz.
     # (İlk sürümde name gönderilmiyordu; sunucu isteği name eksik olduğu için reddediyor,

@@ -98,7 +98,7 @@ def test_hayvana_resim_yuklenir(client, created_pet):
 
 
 # P10
-@pytest.mark.xfail(reason="B15: form ile kısmi güncelleme gönderilmeyen alanı siliyor", strict=True)
+@pytest.mark.xfail(reason="B15: form ile kısmi güncelleme gönderilmeyen alanı siliyor", strict=True, raises=AssertionError)
 def test_form_ile_kismi_guncelleme_diger_alanlari_korur(client, created_pet):
     response = client.update_pet_with_form(created_pet["id"], name=created_pet["name"] + "-yeni")
 
@@ -110,7 +110,7 @@ def test_form_ile_kismi_guncelleme_diger_alanlari_korur(client, created_pet):
 
 
 # P11: belirtimde name ve status isteğe bağlıdır (required: false)
-@pytest.mark.xfail(reason="B14: belirtimde isteğe bağlı olan name parametresi sunucuda zorunlu", strict=True)
+@pytest.mark.xfail(reason="B14: belirtimde isteğe bağlı olan name parametresi sunucuda zorunlu", strict=True, raises=AssertionError)
 def test_form_ile_yalnizca_status_guncellenir(client, created_pet):
     response = client.update_pet_with_form(created_pet["id"], status="sold")
 

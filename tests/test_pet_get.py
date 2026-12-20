@@ -40,7 +40,7 @@ def test_olmayan_hayvan_404_doner(client):
     assert response.status_code == 404
 
 
-@pytest.mark.xfail(reason="B1: 404 yanıtı Content-Type JSON ama gövde düz metin", strict=True)
+@pytest.mark.xfail(reason="B1: 404 yanıtı Content-Type JSON ama gövde düz metin", strict=True, raises=AssertionError)
 def test_404_govdesi_gecerli_json_olmali(client):
     # B1: Content-Type JSON diyor, gövde de JSON olmalı
     response = client.get_pet(999999)
@@ -52,10 +52,10 @@ def test_404_govdesi_gecerli_json_olmali(client):
     except ValueError:
         govde_json_mu = False
 
-    if not govde_json_mu:
-        pytest.fail(
-            f"Content-Type 'application/json' ama gövde geçerli JSON değil: {response.text!r}"
-        )
+    # pytest.fail() yerine assert: xfail(raises=AssertionError) yalnızca doğrulama başarısızlığını bekler
+    assert govde_json_mu, (
+        f"Content-Type 'application/json' ama gövde geçerli JSON değil: {response.text!r}"
+    )
 
 
 def test_gecersiz_id_400_doner(client):

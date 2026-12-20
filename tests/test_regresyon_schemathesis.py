@@ -33,7 +33,7 @@ def temizlik(client):
 
 
 # R1a
-@pytest.mark.xfail(reason="B16: belirtimde tanımlı kimlik doğrulama uygulanmıyor", strict=True)
+@pytest.mark.xfail(reason="B16: belirtimde tanımlı kimlik doğrulama uygulanmıyor", strict=True, raises=AssertionError)
 def test_kimlik_bilgisi_olmadan_hayvan_eklenemez(client, temizlik):
     pet = new_pet()
 
@@ -46,7 +46,7 @@ def test_kimlik_bilgisi_olmadan_hayvan_eklenemez(client, temizlik):
 
 
 # R1b
-@pytest.mark.xfail(reason="B16: belirtimde tanımlı kimlik doğrulama uygulanmıyor", strict=True)
+@pytest.mark.xfail(reason="B16: belirtimde tanımlı kimlik doğrulama uygulanmıyor", strict=True, raises=AssertionError)
 def test_api_anahtari_olmadan_envanter_okunamaz(client):
     response = client.get_inventory()
 
@@ -59,7 +59,7 @@ def test_api_anahtari_olmadan_envanter_okunamaz(client):
 
 
 # R2
-@pytest.mark.xfail(reason="B17: yüklenen dosyanın sunucudaki geçici yolu ifşa ediliyor", strict=True)
+@pytest.mark.xfail(reason="B17: yüklenen dosyanın sunucudaki geçici yolu ifşa ediliyor", strict=True, raises=AssertionError)
 def test_resim_yukleme_yaniti_sunucu_yolu_icermez(client, created_pet):
     response = client.upload_image(created_pet["id"], b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)
     assert response.status_code == 200
@@ -72,7 +72,7 @@ def test_resim_yukleme_yaniti_sunucu_yolu_icermez(client, created_pet):
 
 
 # R3
-@pytest.mark.xfail(reason="B18: id alanı olmadan hayvan eklemek 500 döndürüyor", strict=True)
+@pytest.mark.xfail(reason="B18: id alanı olmadan hayvan eklemek 500 döndürüyor", strict=True, raises=AssertionError)
 def test_id_olmadan_hayvan_eklenir(client, temizlik):
     pet = new_pet()
     del pet["id"]  # belirtimde id zorunlu değildir
@@ -86,7 +86,7 @@ def test_id_olmadan_hayvan_eklenir(client, temizlik):
 
 
 # R4
-@pytest.mark.xfail(reason="B18: id alanı olmadan güncelleme 500 döndürüyor", strict=True)
+@pytest.mark.xfail(reason="B18: id alanı olmadan güncelleme 500 döndürüyor", strict=True, raises=AssertionError)
 def test_id_olmadan_guncelleme_istemci_hatasi_doner(client):
     pet = new_pet()
     del pet["id"]
@@ -102,7 +102,7 @@ def test_id_olmadan_guncelleme_istemci_hatasi_doner(client):
 
 
 # R5
-@pytest.mark.xfail(reason="B20: metin etiket kabul ediliyor ve findByTags'i çökertiyor", strict=True)
+@pytest.mark.xfail(reason="B20: metin etiket kabul ediliyor ve findByTags'i çökertiyor", strict=True, raises=AssertionError)
 def test_metin_etiketli_hayvan_kabul_edilmez(client, temizlik):
     pet_id = unique_id()
     alanlar = {"id": pet_id, "name": f"test-pet-{pet_id}", "photoUrls": "u", "tags": "abc"}
@@ -117,7 +117,7 @@ def test_metin_etiketli_hayvan_kabul_edilmez(client, temizlik):
 
 
 # R6
-@pytest.mark.xfail(reason="B20: tamsayı alana metin verilen sipariş kabul ediliyor", strict=True)
+@pytest.mark.xfail(reason="B20: tamsayı alana metin verilen sipariş kabul ediliyor", strict=True, raises=AssertionError)
 def test_metin_petid_ile_siparis_verilmez(client, temizlik):
     order = new_order(petId="")
 
@@ -147,7 +147,7 @@ def _form_ile_kullanici_guncelleme(client, user_factory):
 
 
 # R7
-@pytest.mark.xfail(reason="B21: eksik veya boş girdide işlenmeyen istisna (500)", strict=True)
+@pytest.mark.xfail(reason="B21: eksik veya boş girdide işlenmeyen istisna (500)", strict=True, raises=AssertionError)
 @pytest.mark.parametrize(
     "istek",
     [
@@ -166,7 +166,7 @@ def test_sunucu_hatasi_olusmaz(client, user_factory, istek):
 
 
 # R8
-@pytest.mark.xfail(reason="B22: X-Expires-After başlığı date-time biçiminde değil", strict=True)
+@pytest.mark.xfail(reason="B22: X-Expires-After başlığı date-time biçiminde değil", strict=True, raises=AssertionError)
 def test_oturum_bitis_basligi_rfc3339_bicimindedir(client, user_factory):
     user = user_factory()
 
@@ -181,7 +181,7 @@ def test_oturum_bitis_basligi_rfc3339_bicimindedir(client, user_factory):
 
 
 # R9
-@pytest.mark.xfail(reason="B23 (a): isteğe bağlı status parametresi sunucuda zorunlu", strict=True)
+@pytest.mark.xfail(reason="B23 (a): isteğe bağlı status parametresi sunucuda zorunlu", strict=True, raises=AssertionError)
 def test_status_parametresi_olmadan_varsayilan_kullanilir(client):
     response = client.find_pets_by_status()
 
@@ -197,7 +197,7 @@ def test_bos_etiketle_arama_400_doner(client):
 
 
 # R10
-@pytest.mark.xfail(reason="B23 (b): createWithList yanıtı belirtimdeki türde değil", strict=True)
+@pytest.mark.xfail(reason="B23 (b): createWithList yanıtı belirtimdeki türde değil", strict=True, raises=AssertionError)
 def test_toplu_kullanici_yaniti_belirtime_uyar(client, temizlik):
     user = new_user()
 

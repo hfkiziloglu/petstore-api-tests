@@ -111,7 +111,7 @@ def test_olmayan_kullanici_404_doner(client):
 
 
 # UN4
-@pytest.mark.xfail(reason="B7: olmayan kullanıcıyı silme 404 yerine 200 döndürüyor", strict=True)
+@pytest.mark.xfail(reason="B7: olmayan kullanıcıyı silme 404 yerine 200 döndürüyor", strict=True, raises=AssertionError)
 def test_olmayan_kullanici_silinemez(client):
     response = client.delete_user(f"yok-{unique_id()}")
 
@@ -124,7 +124,7 @@ def test_olmayan_kullanici_silinemez(client):
 
 
 # UN2
-@pytest.mark.xfail(reason="B10: giriş, kimlik bilgilerini doğrulamıyor", strict=True)
+@pytest.mark.xfail(reason="B10: giriş, kimlik bilgilerini doğrulamıyor", strict=True, raises=AssertionError)
 def test_yanlis_sifreyle_giris_reddedilir(client, user_factory):
     user = user_factory()
 
@@ -136,7 +136,7 @@ def test_yanlis_sifreyle_giris_reddedilir(client, user_factory):
 
 
 # UN2b
-@pytest.mark.xfail(reason="B10: giriş, kimlik bilgilerini doğrulamıyor", strict=True)
+@pytest.mark.xfail(reason="B10: giriş, kimlik bilgilerini doğrulamıyor", strict=True, raises=AssertionError)
 def test_olmayan_kullaniciyla_giris_reddedilir(client):
     response = client.login(f"yok-{unique_id()}", "herhangi-bir-sifre")
 
@@ -146,7 +146,7 @@ def test_olmayan_kullaniciyla_giris_reddedilir(client):
 
 
 # UN3
-@pytest.mark.xfail(reason="B11: kullanıcı yanıtı şifreyi ifşa ediyor", strict=True)
+@pytest.mark.xfail(reason="B11: kullanıcı yanıtı şifreyi ifşa ediyor", strict=True, raises=AssertionError)
 def test_kullanici_yanitinda_sifre_bulunmaz(client, user_factory):
     user = user_factory()
 

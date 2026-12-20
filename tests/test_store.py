@@ -82,7 +82,7 @@ def test_envanter_semaya_uyar(client):
 # O5
 @pytest.mark.xfail(
     reason="B8: envanter hayvanları değil, sipariş miktarlarını sipariş durumuna göre topluyor",
-    strict=True,
+    strict=True, raises=AssertionError,
 )
 def test_envanter_eklenen_hayvani_sayar(client, pet_factory):
     """Metamorfik ilişki: 'sold' bir hayvan eklenince envanterdeki 'sold' sayısı tam 1 artmalı."""
@@ -111,7 +111,7 @@ def test_sayisal_olmayan_siparis_id_400_doner(client):
     assert response.status_code == 400
 
 
-B9 = pytest.mark.xfail(reason="B9: sipariş miktarı doğrulanmıyor", strict=True)
+B9 = pytest.mark.xfail(reason="B9: sipariş miktarı doğrulanmıyor", strict=True, raises=AssertionError)
 
 
 # ON3
@@ -134,7 +134,7 @@ def test_gecersiz_miktarla_siparis_verilmez(client, temizlenecek_siparisler, mik
 
 
 # ON4
-@pytest.mark.xfail(reason="B6: sipariş status enum değeri doğrulanmıyor", strict=True)
+@pytest.mark.xfail(reason="B6: sipariş status enum değeri doğrulanmıyor", strict=True, raises=AssertionError)
 def test_gecersiz_status_ile_siparis_verilmez(client, temizlenecek_siparisler):
     order = new_order(status="shipped")
 
@@ -147,7 +147,7 @@ def test_gecersiz_status_ile_siparis_verilmez(client, temizlenecek_siparisler):
 
 
 # ON5
-@pytest.mark.xfail(reason="B7: olmayan siparişi silme 404 yerine 200 döndürüyor", strict=True)
+@pytest.mark.xfail(reason="B7: olmayan siparişi silme 404 yerine 200 döndürüyor", strict=True, raises=AssertionError)
 def test_olmayan_siparis_silinemez(client):
     response = client.delete_order(unique_id())
 
@@ -157,7 +157,7 @@ def test_olmayan_siparis_silinemez(client):
 
 
 # ON6
-@pytest.mark.xfail(reason="B9: negatif miktarlı sipariş envanteri negatife düşürüyor", strict=True)
+@pytest.mark.xfail(reason="B9: negatif miktarlı sipariş envanteri negatife düşürüyor", strict=True, raises=AssertionError)
 def test_negatif_miktar_envanteri_bozmamali(client, temizlenecek_siparisler):
     """Zincirleme hata: doğrulanmayan miktar (B9), envanter raporunu da bozar."""
     order = new_order(status="approved", quantity=-1_000_000)
