@@ -7,3 +7,6 @@ __pycache__/
 
 # Test raporları (CI'da yeniden üretilir)
 reports/
+
+# Schemathesis önbelleği (bulunan hataları sonraki çalıştırmalarda yeniden dener)
+.schemathesis/

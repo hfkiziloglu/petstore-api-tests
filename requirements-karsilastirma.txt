@@ -1,0 +1,4 @@
+# Karşılaştırma deneyi (Aşama D) için ek bağımlılık.
+# Ana test takımı bunu gerektirmez; CI yalnızca requirements.txt kurar.
+# Kurulum: pip install -r requirements.txt -r requirements-karsilastirma.txt
+schemathesis==4.36.4

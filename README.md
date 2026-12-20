@@ -8,6 +8,7 @@ Test edilen sistem, OpenAPI belirtimi açık olarak yayımlanan [Swagger Petstor
 Çerçeve; olumlu ve olumsuz senaryoları, CRUD akışlarını, sınır değerleri ve güvenlik kontrollerini kapsar.
 Yanıtları belirtimden türetilen JSON şemalarına karşı doğrular ve her çalıştırmada **belirtim tabanlı API kapsamını** otomatik olarak ölçer.
 Testler her push işleminde GitHub Actions üzerinde, temiz bir Petstore konteynerine karşı çalışır.
+Ayrıca, literatürdeki otomatik test aracı **Schemathesis** ile aynı sistem ve aynı ölçütlerle bir karşılaştırma deneyi yapılmıştır.
 
 > Yazılım Kalite Güvencesi ve Testi dersi dönem projesi.
 
@@ -15,11 +16,11 @@ Testler her push işleminde GitHub Actions üzerinde, temiz bir Petstore konteyn
 
 | Ölçüt | Değer |
 |---|---|
-| Test sayısı | **56** (37 geçen, 19 bilinen API hatası, `xfail`) |
-| Test senaryosu | 52, tamamı bir testle eşleşmiş ([senaryolar](docs/test-senaryolari.md)) |
+| Test sayısı | **70** (38 geçen, 32 bilinen API hatası, `xfail`) |
+| Test senaryosu | 64, tamamı bir testle eşleşmiş ([senaryolar](docs/test-senaryolari.md)) |
 | İşlem (uç nokta) kapsamı | **19/19 (%100)** |
-| Durum kodu kapsamı | **22/32 (%69)**; sunucu belirtime uysaydı ulaşılabilir üst sınır %91 |
-| Bulgu | **15**: 1 Kritik · 5 Yüksek · 4 Orta · 5 Düşük ([bulgular](docs/bulgular.md)) |
+| Durum kodu kapsamı | **23/32 (%72)**; sunucu belirtime uysaydı ulaşılabilir üst sınır %94 |
+| Bulgu | **23**: 2 Kritik · 8 Yüksek · 7 Orta · 6 Düşük ([bulgular](docs/bulgular.md)) |
 
 Öne çıkan bulgular:
 
@@ -27,16 +28,35 @@ Testler her push işleminde GitHub Actions üzerinde, temiz bir Petstore konteyn
 - **B11 (Yüksek):** Kullanıcı bilgisi istendiğinde şifre açık metin olarak döndürülüyor (OWASP API3:2023)
 - **B9 (Yüksek):** Negatif miktarlı tek bir sipariş, envanter raporunu negatife düşürüyor (hata zinciri: B9 + B8)
 - **B15 (Yüksek):** Form ile kısmi güncelleme, gönderilmeyen `status` alanını sessizce siliyor
+- **B16 (Kritik):** Belirtimde tanımlı kimlik doğrulama (OAuth2, `api_key`) hiç uygulanmıyor
+- **B19 (Yüksek):** Kullanıcı adı olmayan tek bir kayıt, kullanıcı aramalarını sunucu yeniden başlatılana kadar 500'e düşürüyor
 
 Bilinen API hataları testlerde `@pytest.mark.xfail(strict=True)` ile işaretlidir. Böylece CI yeşil kalırken hiçbir bulgu
 gözden kaybolmaz. Bir hata düzeltilirse ilgili test `XPASS(strict)` vererek kırmızıya döner ve işaretin kaldırılması gerektiğini bildirir.
+
+## Otomatik araçla karşılaştırma
+
+Aynı Petstore sürümü, [Schemathesis](https://github.com/schemathesis/schemathesis) 4.36.4 ile üç bağımsız seed kullanılarak test
+edilmiş, sonuçlar bu projenin kapsam modülüyle ölçülmüş ve her bildirim elle ayıklanmıştır ([ayrıntılar](docs/karsilastirma.md)).
+
+| | Elle tasarlanan testler | Schemathesis |
+|---|---|---|
+| İstek sayısı | 94 | 872–1451 |
+| Durum kodu kapsamı | 22/32 | 21–23/32 |
+| Doğrulanmış bulgu | 15 | 15 (11 tam, 4 kısmen) |
+| Yalnızca bu yöntemin bulduğu | 8, Kritik B10 dahil | 8, Kritik B16 dahil |
+
+İki yöntem farklı hata sınıflarını buldu. Araç belirtimin **biçiminden** türetilebilen hataları (500'ler, tür ve başlık uyumsuzlukları,
+kimlik doğrulama) buldu. Elle tasarlanan testler ise **anlamdan** ve iş mantığından çıkan hataları (envanter hesabı, sahte giriş,
+kısmi güncellemede veri kaybı) buldu. Aracın bulduğu hatalar regresyon testlerine dönüştürülerek
+([`test_regresyon_schemathesis.py`](tests/test_regresyon_schemathesis.py)) CI'a eklenmiştir.
 
 ## Mimari
 
 ```mermaid
 flowchart TB
     subgraph T["Test katmanı: tests/ (NE test ediliyor?)"]
-        tests["test_pet_*.py · test_store.py · test_user.py"]
+        tests["test_pet_*.py · test_store.py · test_user.py<br/>test_regresyon_schemathesis.py"]
         conftest["conftest.py<br/>fixture'lar: client, pet/order/user_factory<br/>kapsam raporu ve HTML raporu hook'ları"]
     end
     subgraph A["İstemci katmanı: api/ (NASIL istek atılır?)"]
@@ -76,14 +96,19 @@ petstore-api-tests/
 │   ├── test_pet_crud.py     # Pet olumlu senaryolar ve yaşam döngüsü
 │   ├── test_pet_negative.py # Pet olumsuz senaryolar ve sınır değerler
 │   ├── test_store.py        # Sipariş ve envanter
-│   └── test_user.py         # Kullanıcı ve güvenlik senaryoları
+│   ├── test_user.py         # Kullanıcı ve güvenlik senaryoları
+│   └── test_regresyon_schemathesis.py  # Schemathesis bulgularından regresyon testleri
+├── karsilastirma/
+│   └── schemathesis_kapsam.py  # Schemathesis HAR kaydından kapsam hesabı
 ├── docs/
 │   ├── test-senaryolari.md  # Senaryo tablosu, tasarım teknikleri, kapsam yorumu
-│   └── bulgular.md          # Bulgu kataloğu (B1–B15)
+│   ├── bulgular.md          # Bulgu kataloğu (B1–B23)
+│   └── karsilastirma.md     # Schemathesis karşılaştırma deneyi
 ├── .github/workflows/
 │   └── tests.yml            # GitHub Actions iş akışı
 ├── pytest.ini
-└── requirements.txt
+├── requirements.txt
+└── requirements-karsilastirma.txt  # Yalnızca karşılaştırma deneyi için (Schemathesis)
 ```
 
 ## Yerelde çalıştırma
@@ -119,6 +144,16 @@ PETSTORE_BASE_URL=http://baska-bir-adres:8080/api/v3 pytest
 
 Yalnızca bir grubu çalıştırmak için: `pytest tests/test_store.py`
 
+Karşılaştırma deneyini tekrarlamak için (her çalıştırmadan önce Petstore konteynerini yeniden başlatın):
+
+```bash
+pip install -r requirements-karsilastirma.txt
+st run http://localhost:8080/api/v3/openapi.json --checks all --phases examples,coverage,fuzzing,stateful \
+   --max-examples 100 --seed 403 --workers 1 --generation-database none \
+   --report har,junit --report-dir reports/schemathesis/seed-403
+python -m karsilastirma.schemathesis_kapsam reports/schemathesis/seed-403
+```
+
 ## Sürekli entegrasyon
 
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml) her push, pull request ve elle tetiklemede:
@@ -140,5 +175,6 @@ Yalnızca bir grubu çalıştırmak için: `pytest tests/test_store.py`
 | jsonschema | 4.26.0 | Yanıt şeması doğrulama (Draft 2020-12) |
 | rfc3339-validator | 0.1.4 | `date-time` biçim denetimi |
 | pytest-html | 4.2.0 | HTML test raporu |
+| Schemathesis | 4.36.4 | Karşılaştırma deneyi: özellik tabanlı otomatik test üretimi |
 | GitHub Actions | — | Sürekli entegrasyon |
 | Docker | — | Test edilen sistemin yalıtılmış çalıştırılması |

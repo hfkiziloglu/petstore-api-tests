@@ -11,7 +11,7 @@ API düzeltilirse test `XPASS(strict)` vererek kırmızıya döner ve işaretin 
 | Derece | Tanım |
 |---|---|
 | **Kritik** | Kimlik doğrulamanın atlatılması veya yetkisiz erişim |
-| **Yüksek** | Geçersiz verinin kalıcı olarak kaydedilmesi, veri bütünlüğünün bozulması veya hassas verinin ifşası |
+| **Yüksek** | Geçersiz verinin kalıcı olarak kaydedilmesi, veri bütünlüğünün bozulması, hassas verinin ifşası, belirtime uygun temel bir işlemin sunucu hatasıyla (500) sonuçlanması veya hizmetin kalıcı olarak bozulması |
 | **Orta** | İstemcilerin yanıtı doğru işleyememesine yol açan sözleşme ihlali |
 | **Düşük** | Tutarsızlık, yanıltıcı mesaj, belgeleme eksiği veya düşük riskli bilgi ifşası |
 
@@ -34,6 +34,16 @@ API düzeltilirse test `XPASS(strict)` vererek kırmızıya döner ve işaretin 
 | B13 | Belirtim geçersiz girdi için 405 tanımlıyor (anlamsal olarak yanlış); sunucu 400 döndürüyor | `POST /pet` | Düşük | Uyumluluk – birlikte çalışabilirlik | `test_bozuk_json_govde_400_doner`, `test_yanlis_tipte_id_ile_hayvan_eklenmez` (kapsam raporu) |
 | B14 | Belirtimde isteğe bağlı olan `name` parametresi sunucuda zorunlu | `POST /pet/{petId}` | Orta | Uyumluluk – birlikte çalışabilirlik | `test_form_ile_yalnizca_status_guncellenir` |
 | B15 | Form ile kısmi güncelleme, gönderilmeyen `status` alanını siliyor | `POST /pet/{petId}` | Yüksek | Güvenilirlik; Güvenlik – bütünlük | `test_form_ile_kismi_guncelleme_diger_alanlari_korur` |
+| B16 ᔆ | Belirtimde tanımlı kimlik doğrulama uygulanmıyor | Pet işlemlerinin 8'i, `GET /store/inventory` | **Kritik** | Güvenlik – özgünlük | — (Schemathesis) |
+| B17 ᔆ | Yüklenen dosyanın sunucudaki geçici yolu yanıtta ifşa ediliyor | `POST /pet/{petId}/uploadImage` | Düşük | Güvenlik – gizlilik | — (Schemathesis) |
+| B18 ᔆ | `id` alanı olmadan hayvan ekleme/güncelleme 500 döndürüyor | `POST /pet`, `PUT /pet` | Yüksek | İşlevsel uygunluk; Güvenilirlik – hata toleransı | — (Schemathesis) |
+| B19 ᔆ | Kullanıcı adı olmayan tek bir kayıt, kullanıcı aramalarını kalıcı olarak bozuyor | `POST /user` → `GET/PUT/DELETE /user/{username}` | Yüksek | Güvenilirlik – erişilebilirlik, hata toleransı | — (Schemathesis) |
+| B20 ᔆ | Tür doğrulaması yapılmıyor; metin etiketli bir kayıt etiket aramasını çökertiyor | `POST /pet` (form) → `GET /pet/findByTags`; `POST /store/order` | Yüksek | Güvenlik – bütünlük; Güvenilirlik | — (Schemathesis) |
+| B21 ᔆ | Eksik veya boş girdide işlenmeyen istisna (500) | `POST /store/order`, `POST /user/createWithList`, `PUT /user/{username}` | Orta | Güvenilirlik – hata toleransı | — (Schemathesis) |
+| B22 ᔆ | `X-Expires-After` başlığı belirtimdeki `date-time` biçimine uymuyor | `GET /user/login` | Orta | Uyumluluk – birlikte çalışabilirlik | — (Schemathesis) |
+| B23 ᔆ | Diğer belirtim/uygulama uyumsuzlukları | `GET /pet/findByStatus`, `POST /user/createWithList`, XML gövdeler | Orta | Uyumluluk – birlikte çalışabilirlik | — (Schemathesis) |
+
+ᔆ Schemathesis karşılaştırma deneyinde (seed 403) aday olarak bulunmuş, ardından temiz bir Petstore konteynerinde `curl` ile tek tek yeniden üretilip sunucu günlüğüyle doğrulanmıştır. Ayrıntı: `docs/karsilastirma.md`.
 
 ---
 
@@ -365,6 +375,174 @@ POST /api/v3/pet/<status değeri "available" olan bir hayvan>?name=yeni-ad
 
 ---
 
+## B16: Belirtimde tanımlı kimlik doğrulama uygulanmıyor
+
+**Önem:** Kritik · **OWASP API Security Top 10 (2023):** API2 – Broken Authentication · **Kaynak:** Schemathesis (ST401)
+
+**Belirtimdeki dayanak:** `components.securitySchemes`: `petstore_auth` (OAuth2) ve `api_key`. Bunlardan biri şu işlemler için `security` alanında zorunlu tutulmuştur: `POST /pet`, `PUT /pet`, `GET /pet/findByStatus`, `GET /pet/findByTags`, `GET/POST/DELETE /pet/{petId}`, `POST /pet/{petId}/uploadImage`, `GET /store/inventory`.
+
+**Yeniden üretme**
+```http
+DELETE /api/v3/pet/7
+```
+(Hiçbir `Authorization` ya da `api_key` başlığı yok.)
+
+**Gerçekleşen:** **200**, `Pet deleted`. Geçersiz bir `api_key` değeriyle gönderilen istekler de kabul edilir.
+
+**Beklenen:** 401 (kimlik bilgisi yok) veya 403 (kimlik bilgisi geçersiz).
+
+**Etki:** Kimlik doğrulaması olmayan herkes hayvan ekleyebilir, değiştirebilir ve silebilir. B10 (giriş uç noktası kimlik bilgilerini doğrulamıyor) ile birlikte değerlendirildiğinde, API'de çalışan **hiçbir** kimlik doğrulama mekanizması yoktur.
+
+**Neden elle tasarlanan testler kaçırdı:** Senaryolarımız işlevsel davranışa odaklandı ve hiçbir test kimlik bilgisi göndermedi ya da göndermemenin sonucunu denetlemedi. Belirtimin `security` alanı senaryo tasarımında gözden kaçtı.
+
+---
+
+## B17: Yüklenen dosyanın geçici yolu ifşa ediliyor
+
+**Önem:** Düşük · **OWASP API Security Top 10 (2023):** API8 – Security Misconfiguration · **Kaynak:** Schemathesis (yanıt incelemesi)
+
+**Yeniden üretme**
+```http
+POST /api/v3/pet/9/uploadImage
+Content-Type: application/octet-stream
+
+<ikili veri>
+```
+**Gerçekleşen:** **200**, `"photoUrls": ["url1", "url2", "/tmp/inflector6232534109845374744.tmp"]`
+
+**Beklenen:** Yüklenen görsel için istemcinin erişebileceği bir URL. Sunucunun dosya sistemi yolu yanıtta yer almamalıdır.
+
+**Etki:** Sunucunun işletim sistemi (Unix benzeri), geçici dizin yapısı ve kullanılan kütüphane (`inflector`) hakkında bilgi sızar (bkz. B3). Kayda eklenen yol istemci için kullanılamaz.
+
+**Not:** Bizim `test_hayvana_resim_yuklenir` (P8) testimiz bu yanıtı aldı ancak yalnızca durum kodunu ve şemayı denetlediği için yolu fark etmedi: **zayıf kahin** örneği.
+
+---
+
+## B18: `id` olmadan hayvan ekleme ve güncelleme 500 döndürüyor
+
+**Önem:** Yüksek · **Kaynak:** Schemathesis (ST101)
+
+**Belirtimdeki dayanak:** `Pet` şemasında `id` zorunlu alanlar arasında değildir (`required: ["name", "photoUrls"]`).
+
+**Yeniden üretme**
+```http
+POST /api/v3/pet
+Content-Type: application/json
+
+{"name": "Cats", "photoUrls": [""]}
+```
+**Gerçekleşen:** **500**, `{"code":500,"message":"There was an error processing your request. It has been logged (ID: ...)"}`. Sunucu günlüğü: `java.lang.NullPointerException at io.swagger.petstore.model.Pet.getId(Pet.java:38)`. Aynı gövde `PUT /pet` ile gönderildiğinde de sonuç 500'dür.
+
+**Beklenen:** `POST` için 200 ve sunucunun atadığı bir `id`. `PUT` için 400 veya 404.
+
+**Etki:** Belirtime tamamen uygun bir ekleme isteği başarısız olur. Kimliği sunucunun atamasını bekleyen, yani REST'te olağan davranan her istemci hayvan ekleyemez.
+
+**Neden elle tasarlanan testler kaçırdı:** `new_pet()` test verisi üreticimiz her kayda rastgele bir `id` ekler. Test verisi tasarımındaki bu varsayım, sunucunun aynı varsayımını gizledi. Bu, ortak bir test verisi üreticisinin bütün takımı aynı **kör noktaya** taşıyabileceğini gösterir.
+
+---
+
+## B19: Kullanıcı adı olmayan tek bir kayıt, kullanıcı aramalarını kalıcı olarak bozuyor
+
+**Önem:** Yüksek · **Kaynak:** Schemathesis (durum geçişli test, ST101)
+
+**Belirtimdeki dayanak:** `User` şemasında zorunlu alan tanımlı değildir. Bu nedenle `username` içermeyen gövde belirtime uygundur. Bu durum ayrıca bir **belirtim zayıflığıdır**: Kullanıcıyı tanımlayan alan, isteğe bağlı bırakılmıştır.
+
+**Yeniden üretme (temiz sunucuda)**
+
+| Adım | İstek | Yanıt |
+|---|---|---|
+| 1 | `GET /user/yokkisi` | 404 `User not found` (doğru) |
+| 2 | `POST /user` gövde `{"email": "a@example.com"}` | **200**, `{"id":0,"email":"a@example.com","userStatus":0}` |
+| 3 | `GET /user/yokkisi` | **500** |
+| 4 | `DELETE /user/yokkisi` | **500** |
+| 5 | `GET /user/user1` (var olan kullanıcı) | 200 |
+
+Sunucu günlüğü: `NullPointerException at io.swagger.petstore.data.UserData.findUserByName(UserData.java:55)`. Aynı sonuç, XML gövdeyle (`<user><email></email></user>`) de elde edilir.
+
+**Gerçekleşen:** Kullanıcı adı `null` olan kayıt listeye eklenir. Arama, listedeki her kaydın kullanıcı adını karşılaştırırken bu kayda ulaştığında çöker. Aranan kullanıcı bu kayıttan önce bulunursa yanıt normaldir. Bu yüzden hata yalnızca "bulunamadı" yolunda görünür.
+
+**Beklenen:** 2. adımdaki istek 400 ile reddedilmeli. Arama, eksik kayıtlara karşı dayanıklı olmalı.
+
+**Etki:**
+- Kimlik doğrulaması gerektirmeyen **tek bir istek**, var olmayan kullanıcılar için GET, PUT ve DELETE işlemlerini 404 yerine 500 döndürür hâle getirir. Bu durum her istemciyi etkiler
+- Bozuk kayıt API üzerinden **silinemez**, çünkü silme işlemi kullanıcı adı gerektirir. Sorun ancak sunucu yeniden başlatılarak giderilir. Bu, basit bir hizmet engelleme (*denial of service*) vektörüdür
+
+---
+
+## B20: Tür doğrulaması yapılmıyor; metin etiketli bir kayıt etiket aramasını çökertiyor
+
+**Önem:** Yüksek · **Kaynak:** Schemathesis (ST108, ST201, ST101)
+
+**Belirtimdeki dayanak:** `Pet.tags` bir `Tag` nesneleri dizisidir (`{id, name}`). `POST /pet`, `application/x-www-form-urlencoded` gövdeyi de kabul eder.
+
+**Yeniden üretme (temiz sunucuda)**
+
+| Adım | İstek | Yanıt |
+|---|---|---|
+| 1 | `GET /pet/findByTags?tags=tag1` | 200 |
+| 2 | `POST /pet` (form) `id=987650001&name=etiket-deneme&photoUrls=u&tags=abc` | **200**, `"tags": ["abc"]` |
+| 3 | `GET /pet/findByTags?tags=tag1` | **500** |
+| 4 | `DELETE /pet/987650001` | 200 |
+| 5 | `GET /pet/findByTags?tags=tag1` | 200 (düzeldi) |
+
+Sunucu günlüğü: `java.lang.ClassCastException: java.lang.String cannot be cast to io.swagger.petstore.model.Tag at io.swagger.petstore.data.PetData.findPetByTags(PetData.java:88)`
+
+**Aynı kök neden, sipariş kaynağında:** `POST /store/order` gövdesinde `"petId": ""` (tamsayı yerine boş metin) **200** ile kabul edilir ve sessizce `petId: 0` olarak kaydedilir.
+
+**Beklenen:** Şemadaki türe uymayan değerler 400 ile reddedilmeli.
+
+**Etki:** Tek bir hatalı kayıt, `findByTags` uç noktasını **tüm kullanıcılar ve tüm sorgular** için kullanılamaz hâle getirir. Kayıt silinene kadar sorun sürer. Ayrıca bu kaydı okuyan istemciler, şemaya uymayan bir yanıt alır.
+
+---
+
+## B21: Eksik veya boş girdide işlenmeyen istisna
+
+**Önem:** Orta · **Kaynak:** Schemathesis (ST101)
+
+Aşağıdaki isteklerin her biri temiz sunucuda tek başına **500** döndürür:
+
+| İstek | Beklenen |
+|---|---|
+| `POST /store/order`, `Content-Type: application/x-www-form-urlencoded`, boş gövde | 400 |
+| `POST /user/createWithList`, gövde yok | 400 |
+| `PUT /user/user1`, form gövdesi `id=1&username=user1&firstName=Form` | 200 (aynı veri JSON ile gönderildiğinde 200 döner) |
+
+Son istek için sunucu günlüğü: `NullPointerException at io.swagger.petstore.controller.UserController.updateUser(UserController.java:169)`.
+
+**Etki:** Hatalı istemci girdisi (4xx) ile sunucu arızası (5xx) ayırt edilemez. İzleme sistemleri istemci hatalarını sunucu arızası olarak raporlar. `PUT /user/{username}` için form gövdesi belirtimde **tanımlı** bir içerik türü olduğundan, üçüncü satır belirtime uygun bir isteğin başarısız olmasıdır.
+
+---
+
+## B22: `X-Expires-After` başlığı belirtimdeki biçime uymuyor
+
+**Önem:** Orta · **Kaynak:** Schemathesis (ST108, başlık şeması)
+
+**Belirtimdeki dayanak:** `GET /user/login` → 200 → `X-Expires-After`: `type: string`, `format: date-time` (RFC 3339)
+
+**Gerçekleşen:** `X-Expires-After: Sun Dec 20 12:18:31 GMT 2026` (Java'nın varsayılan `Date.toString()` biçimi)
+
+**Beklenen:** `2026-12-20T12:18:31Z` biçiminde bir değer
+
+**Etki:** Belirtime güvenerek başlığı tarih olarak ayrıştıran istemciler hata verir ya da oturum süresini hesaplayamaz.
+
+**Not:** Bizim `test_dogru_bilgilerle_giris_yapilir` (U5) testimiz yalnızca başlığın **var olduğunu** denetliyordu, biçimini değil. Bu da bir **zayıf kahin** örneğidir (bkz. B17).
+
+---
+
+## B23: Diğer belirtim/uygulama uyumsuzlukları
+
+**Önem:** Orta · **Kaynak:** Schemathesis (ST202, ST108)
+
+| | Belirtim | Gerçekleşen | Önem |
+|---|---|---|---|
+| (a) | `GET /pet/findByStatus`: `status` isteğe bağlı, varsayılanı `available` | Parametresiz istek **400** `No status provided. Try again?` | Orta |
+| (b) | `POST /user/createWithList` → 200 yanıtı tek bir `User` **nesnesi** | Yanıt bir `User` **dizisi** | Orta |
+| (c) | Şemalar ek alanlara izin verir (`additionalProperties` kısıtı yok) | JSON gövdedeki bilinmeyen alanlar yok sayılır, XML gövdedeki bilinmeyen öğeler ise **400** `unable to convert input` ile reddedilir | Düşük |
+
+(a), B14 ile aynı türdendir: Belirtimde isteğe bağlı olan bir parametre sunucuda zorunludur. (b), belirtimden istemci kodu üreten araçların yanlış tür üretmesine yol açar.
+
+---
+
 ## Hata zincirleri
 
 Bazı bulgular tek başına değerlendirildiğinde olduğundan daha az önemli görünür. Birleştiklerinde ise etkileri büyür:
@@ -373,6 +551,9 @@ Bazı bulgular tek başına değerlendirildiğinde olduğundan daha az önemli g
 |---|---|
 | **B9 + B8** | Doğrulanmayan sipariş miktarı (B9) ile sipariş miktarlarını toplayan envanter (B8) birleşince, tek bir istekle envanter raporu negatife düşürülebilir |
 | **B11 + B10** | Şifre okunabilir (B11), üstelik giriş zaten şifre kontrolü yapmaz (B10). Kullanıcı hesapları fiilen korumasızdır |
+| **B16 + B10** | Korumalı işlemler kimlik bilgisi istemez (B16), giriş uç noktası da kimlik bilgisini doğrulamaz (B10). API'de çalışan hiçbir kimlik doğrulama mekanizması yoktur |
+| **B20 + B16** | Kimlik doğrulaması olmadan (B16) gönderilen tek bir tür hatalı kayıt (B20), etiket aramasını bütün kullanıcılar için çökertir |
+| **B19 + belirtim zayıflığı** | Belirtimin `username` alanını isteğe bağlı bırakması ve sunucunun bunu doğrulamaması, silinemeyen bir kayıtla kalıcı hizmet bozulmasına yol açar |
 
 ---
 
@@ -382,6 +563,8 @@ Sunucu **sözdizimi** hatalarını yakalamaktadır: Bozuk JSON gövde (N5) ve sa
 Ancak **anlam** hatalarını yakalamamaktadır: Zorunlu alan (B5) ve izin verilen değer (B6) kontrolleri yapılmaz.
 Kısacası, ayrıştırılabilen her JSON gövde içeriği denetlenmeden kaydedilmektedir.
 Bu kalıp Pet ve Order kaynaklarında aynıdır (B5, B6, B9). Aynı "kontrol eksikliği" giriş uç noktasında da görülür: Kimlik bilgileri de denetlenmez (B10).
+
+Schemathesis deneyi, bu doğrulama eksikliğinin yalnızca "yanlış veri kaydedilmesi" ile sınırlı kalmadığını gösterdi. Denetlenmeden kaydedilen veri, **sonraki isteklerde** sunucuyu çökertebilmektedir (B19, B20). Yani giriş doğrulaması eksikliği, bir veri bütünlüğü sorunu olmanın ötesinde bir **erişilebilirlik** sorunudur.
 
 Farklı test teknikleri farklı hata türlerini yakalamıştır:
 
@@ -395,8 +578,11 @@ Farklı test teknikleri farklı hata türlerini yakalamıştır:
 | Metamorfik ilişki | B8 |
 | Güvenlik senaryoları | B10, B11 |
 | Şema doğrulama (zincirleme senaryoda) | B9 (b) |
+| Özellik tabanlı otomatik test (Schemathesis) | B16–B23; ayrıca B1, B4, B5, B6, B13, B14'ü bağımsız olarak doğruladı |
 
 Şema doğrulama yanıtın **biçimini** denetler, **anlamını** denetleyemez. B8'deki yanıt şemaya tamamen uymasına rağmen yanlıştır ve yalnızca metamorfik test tarafından yakalanmıştır.
+
+Tersi de geçerlidir: Elle tasarlanan testler, tasarımcının **varsayımlarıyla** sınırlıdır. Her kayda `id` ekleyen test verisi (B18), yalnızca JSON gönderen istemci (B20, B21), hiç kimlik bilgisi göndermeyen senaryolar (B16) ve başlığın yalnızca varlığına bakan kontrol (B22) bu sınırların örnekleridir. İki yaklaşımın karşılaştırması `docs/karsilastirma.md` dosyasındadır.
 
 ### Hata maskeleme: geçen ama hiçbir şey kanıtlamayan test
 

@@ -8,6 +8,9 @@ from contextlib import contextmanager
 
 import requests
 
+# Form gövdesi boş olsa bile içerik türü açıkça gönderilir
+FORM = {"Content-Type": "application/x-www-form-urlencoded"}
+
 
 class PetstoreClient:
     def __init__(self, base_url, timeout=10):
@@ -48,8 +51,10 @@ class PetstoreClient:
     def get_pet(self, pet_id):
         return self._request("GET", "/pet/{petId}", {"petId": pet_id})
 
-    def find_pets_by_status(self, status):
-        return self._request("GET", "/pet/findByStatus", params={"status": status})
+    def find_pets_by_status(self, status=None):
+        # status verilmezse parametre hiç gönderilmez (belirtimdeki varsayılan: available)
+        params = {} if status is None else {"status": status}
+        return self._request("GET", "/pet/findByStatus", params=params)
 
     def add_pet(self, pet):
         return self._request("POST", "/pet", json=pet)
@@ -59,6 +64,10 @@ class PetstoreClient:
         return self._request(
             "POST", "/pet", data=body, headers={"Content-Type": "application/json"}
         )
+
+    def add_pet_form(self, fields):
+        """Hayvanı application/x-www-form-urlencoded gövdeyle ekler (belirtimde tanımlı içerik türü)."""
+        return self._request("POST", "/pet", data=fields, headers=FORM)
 
     def update_pet(self, pet):
         return self._request("PUT", "/pet", json=pet)
@@ -95,6 +104,9 @@ class PetstoreClient:
     def place_order(self, order):
         return self._request("POST", "/store/order", json=order)
 
+    def place_order_form(self, fields):
+        return self._request("POST", "/store/order", data=fields, headers=FORM)
+
     def get_order(self, order_id):
         return self._request("GET", "/store/order/{orderId}", {"orderId": order_id})
 
@@ -109,11 +121,22 @@ class PetstoreClient:
     def create_users_with_list(self, users):
         return self._request("POST", "/user/createWithList", json=users)
 
+    def create_users_with_list_raw(self, body):
+        """Gövdeyi olduğu gibi gönderir; boş veya bozuk gövde senaryoları için."""
+        return self._request(
+            "POST", "/user/createWithList", data=body, headers={"Content-Type": "application/json"}
+        )
+
     def get_user(self, username):
         return self._request("GET", "/user/{username}", {"username": username})
 
     def update_user(self, username, user):
         return self._request("PUT", "/user/{username}", {"username": username}, json=user)
+
+    def update_user_form(self, username, fields):
+        return self._request(
+            "PUT", "/user/{username}", {"username": username}, data=fields, headers=FORM
+        )
 
     def delete_user(self, username):
         return self._request("DELETE", "/user/{username}", {"username": username})

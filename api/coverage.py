@@ -93,6 +93,10 @@ def markdown_raporu(sonuc):
         f"| Durum kodu kapsamı | **{s['kod_kapsanan']}/{s['kod_toplam']}** "
         f"({_yuzde(s['kod_kapsanan'], s['kod_toplam'])}) |",
         f"| Gözlenen ama belgelenmemiş kod | **{s['belgesiz_toplam']}** |",
+    ]
+    if "istek_sayisi" in s:
+        satirlar.append(f"| Ölçülen istek sayısı | {s['istek_sayisi']} |")
+    satirlar += [
         "",
         "## Uç nokta ayrıntısı",
         "",

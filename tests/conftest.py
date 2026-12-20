@@ -33,6 +33,7 @@ def client(request):
         print(f"\nKapsam raporu üretilemedi, belirtim okunamadı: {hata}")
         return
     sonuc = kapsam_hesapla(spec, istemci.cagrilar)
+    sonuc["istek_sayisi"] = len(istemci.cagrilar)  # temizlik çağrıları hariç
     raporlari_yaz(sonuc, RAPOR_KLASORU)
     request.config.stash[KAPSAM_ANAHTARI] = sonuc
 

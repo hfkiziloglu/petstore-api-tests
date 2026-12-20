@@ -13,6 +13,7 @@ Toplam **19 uç nokta**: Pet 8, Store 4, User 7.
 | **ŞD** | Şema doğrulama | Yanıt, belirtimden türetilen JSON şemasına karşı denetlenir |
 | **GÜ** | Güvenlik | Kimlik doğrulama ve veri ifşası kontrolleri |
 | **Metamorfik ilişki** | *Metamorphic relation* | Doğru sonucu bilmeden iki çağrının sonuçları arasındaki ilişki denetlenir |
+| **RG** | Regresyon (otomatik araç bulgusundan) | Schemathesis'in rastgele girdilerle bulduğu, elle doğrulanan bir hata tek bir deterministik istek olarak sabitlenir |
 
 **Beklenen** sütunu belirtimdeki yanıt kodlarından alınmıştır. Belirtimin bir durumu tanımlamadığı yerlerde
 (❓) makul beklenti yazılmış ve gerekçesi bulgular belgesinde açıklanmıştır.
@@ -27,6 +28,10 @@ iki kod da kabul edilir (`api/beklentiler.py` → `GECERSIZ_GIRDI_KODLARI`, bkz.
 ³ **Düzeltme kaydı:** N15'in ilk sürümü yalnızca geçersiz `status` gönderiyordu ve geçti. Sunucu isteği reddetmişti, ancak sebep
 eksik `name` parametresiydi (B14). `status` kontrolü hiç denenmemişti (**hata maskeleme**). Test, `name` geçerli olacak şekilde
 düzeltildi ve B6'nın bu uç noktada da var olduğu ortaya çıktı. Kural: Olumsuz bir testte tek seferde yalnızca bir girdi bozulur.
+
+⁴ **Düzeltme kaydı:** Durum kodu kapsamının yorumunda `GET /pet/findByTags` 400 kodu "belirtim tanımsız, kara kutu yaklaşımıyla
+hedeflenemez" olarak sınıflandırılmıştı. Schemathesis bu kodu en basit sınır değerle tetikledi: boş etiket listesi
+(`?tags=`). Kod hedeflenebilirmiş, kaçırılan bir **sınır değer** testiydi. R11 eklendi.
 
 Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=True)` ile işaretlenir ve
 `reason` alanında bulgu numarası (B1, B2, …) yer alır.
@@ -102,6 +107,33 @@ Bilinen hatalar nedeniyle başarısız olan testler `@pytest.mark.xfail(strict=T
 
 ---
 
+## Regresyon: Schemathesis bulguları
+
+Karşılaştırma deneyinde (bkz. `docs/karsilastirma.md`) bulunan hatalar, elle doğrulandıktan sonra deterministik testlere
+dönüştürülmüştür (`tests/test_regresyon_schemathesis.py`).
+
+| ID | Uç nokta | Senaryo | Teknik | Beklenen | Test fonksiyonu |
+|---|---|---|---|---|---|
+| R1a | `POST /pet` | Kimlik bilgisi olmadan ekleme | GÜ, RG | 401 / 403 | `test_kimlik_bilgisi_olmadan_hayvan_eklenemez` (xfail: B16) |
+| R1b | `GET /store/inventory` | `api_key` olmadan envanter | GÜ, RG | 401 / 403 | `test_api_anahtari_olmadan_envanter_okunamaz` (xfail: B16) |
+| R2 | `POST /pet/{petId}/uploadImage` | Yanıtta sunucu dosya yolu bulunmamalı | GÜ, RG | `photoUrls` içinde `/tmp/` yok | `test_resim_yukleme_yaniti_sunucu_yolu_icermez` (xfail: B17) |
+| R3 | `POST /pet` | `id` olmadan ekleme (belirtimde zorunlu değil) | DS, RG | 200, sunucu `id` atar | `test_id_olmadan_hayvan_eklenir` (xfail: B18) |
+| R4 | `PUT /pet` | `id` olmadan güncelleme | DS, RG | 400 / 404 / 405 | `test_id_olmadan_guncelleme_istemci_hatasi_doner` (xfail: B18) |
+| R5 | `POST /pet` (form) | `tags` için nesne yerine metin | DS, RG | Reddedilmeli ¹ | `test_metin_etiketli_hayvan_kabul_edilmez` (xfail: B20) |
+| R6 | `POST /store/order` | `petId` için boş metin | DS, RG | Reddedilmeli ¹ | `test_metin_petid_ile_siparis_verilmez` (xfail: B20) |
+| R7 | `POST /store/order`, `POST /user/createWithList`, `PUT /user/{username}` | Boş form, gövdesiz liste, form ile güncelleme | DS, RG | 500 olmamalı | `test_sunucu_hatasi_olusmaz` ×3 (xfail: B21) |
+| R8 | `GET /user/login` | `X-Expires-After` biçimi | ŞD, RG | RFC 3339 `date-time` | `test_oturum_bitis_basligi_rfc3339_bicimindedir` (xfail: B22) |
+| R9 | `GET /pet/findByStatus` | `status` parametresi olmadan | DS, RG | 200, varsayılan `available` | `test_status_parametresi_olmadan_varsayilan_kullanilir` (xfail: B23) |
+| R10 | `POST /user/createWithList` | Yanıt türü | ŞD, RG | Belirtimdeki gibi tek `User` nesnesi | `test_toplu_kullanici_yaniti_belirtime_uyar` (xfail: B23) |
+| R11 | `GET /pet/findByTags` | Boş etiket listesi ⁴ | SD, RG | 400 | `test_bos_etiketle_arama_400_doner` |
+
+**B19 otomatikleştirilmemiştir.** Kullanıcı adı olmayan kayıt, sunucuyu API üzerinden geri alınamayacak şekilde bozar ve
+aynı oturumdaki diğer testlerin (ör. UN1) yanlış sebeple başarısız olmasına yol açar. Paylaşılan bir test ortamında
+**yıkıcı** bir test, takımın geri kalanının sonuçlarını geçersiz kılar. Böyle bir test ancak kendine ait, test sonunda
+atılan bir konteynerde çalıştırılabilir.
+
+---
+
 ## Uç nokta kapsamı (gerçekleşen)
 
 Kapsam, her test çalıştırmasında otomatik olarak ölçülür (`api/coverage.py`, çıktı: `reports/coverage.md`).
@@ -110,19 +142,21 @@ Test sonundaki temizlik çağrıları ölçüme dahil edilmez, çünkü sonuçla
 | Ölçüt | Değer |
 |---|---|
 | İşlem kapsamı | **19/19 (%100)** |
-| Durum kodu kapsamı | **22/32 (%69)** |
-| Gözlenen ama belgelenmemiş kod | 6 |
+| Durum kodu kapsamı | **23/32 (%72)** (Schemathesis öncesi: 22/32) |
+| Gözlenen ama belgelenmemiş kod | 9 (Schemathesis öncesi: 6; artış R3, R4, R7'nin gözlediği 500'lerden) |
 
 ### Durum kodu kapsamının yorumu
 
-Kapsanmayan 10 belgelenmiş kodun sebepleri:
+Kapsanmayan 9 belgelenmiş kodun sebepleri:
 
 | Sebep | Kodlar | Sayı |
 |---|---|---|
 | **API hatası engelliyor:** Testi var, ancak sunucu bu kodu hiç döndürmüyor (testler xfail) | `POST /pet` 405 (B5, B6) · `PUT /pet` 405 (B5) · `POST /pet/{petId}` 405 (B6) · `POST /store/order` 405 (B6, B9) · `DELETE /store/order/{orderId}` 404 (B7) · `DELETE /user/{username}` 404 (B7) · `GET /user/login` 400 (B10) | 7 |
-| **Belirtim tanımsız:** Belirtim "geçersiz" girdinin ne olduğunu tanımlamıyor | `GET /pet/findByTags` 400 ("geçersiz etiket") · `GET /user/{username}` 400 ve `DELETE /user/{username}` 400 ("geçersiz kullanıcı adı") | 3 |
-| **Eksik test** | — | 0 |
+| **Belirtim tanımsız:** Belirtim "geçersiz kullanıcı adı"nın ne olduğunu tanımlamıyor | `GET /user/{username}` 400 ve `DELETE /user/{username}` 400 | 2 |
+| **Eksik test** | — (`GET /pet/findByTags` 400 önceden "belirtim tanımsız" sayılıyordu, R11 ile kapsandı, bkz. ⁴) | 0 |
 
 Durum kodu kapsamı yalnızca test takımının eksiklerini değil, **test edilen sistemin hatalarını da** yansıtır.
-Sunucu belirtime uygun davransaydı, mevcut testler **29/32 (%91)** kapsama ulaşırdı. Kalan 3 kod,
-belirtimin kendi belirsizliği nedeniyle kara kutu yaklaşımıyla hedeflenemez.
+Sunucu belirtime uygun davransaydı, mevcut testler **30/32 (%94)** kapsama ulaşırdı.
+
+Schemathesis, `GET /user/{username}` 400 kodunu bozuk `Accept` başlığıyla (Jetty'nin hata sayfası) gözlemiştir. Bu, kodun belgelenen
+anlamını ("geçersiz kullanıcı adı") sınamaz ve burada kapsanmış sayılmamıştır (bkz. `docs/karsilastirma.md`, bölüm 6.3).
