@@ -25,7 +25,7 @@ API düzeltilirse test `XPASS(strict)` vererek kırmızıya döner ve işaretin 
 | B4 | Belirtim, başarılı yanıtı (200) tanımlamıyor | `POST /pet/{petId}`, `DELETE /pet/{petId}` | Düşük | Uyumluluk – birlikte çalışabilirlik | `test_hayvan_form_ile_guncellenir`, `test_silinen_hayvan_artik_bulunamaz` |
 | B5 | Zorunlu alanlar (`name`, `photoUrls`) doğrulanmıyor | `POST /pet`, `PUT /pet` | Yüksek | İşlevsel uygunluk – işlevsel doğruluk | `test_zorunlu_alan_eksikse_hayvan_eklenmez`, `test_put_ile_zorunlu_alan_eksikse_guncellenmez` |
 | B6 | `status` enum değerleri doğrulanmıyor, geçersiz değer kaydediliyor | `POST /pet`, `POST /pet/{petId}`, `POST /store/order` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_status_ile_hayvan_eklenmez`, `test_form_ile_gecersiz_status_kabul_edilmez`, `test_gecersiz_status_ile_siparis_verilmez` |
-| B7 | Olmayan kaydı silme isteği 404 yerine 200 döndürüyor (üç kaynakta sistematik) | `DELETE /pet/{petId}`, `DELETE /store/order/{orderId}`, `DELETE /user/{username}` | Düşük (Pet), Orta (Order, User) | İşlevsel uygunluk – işlevsel doğruluk | `test_olmayan_hayvan_silinemez`, `test_olmayan_siparis_silinemez`, `test_olmayan_kullanici_silinemez` |
+| B7 | Olmayan kaydı silme isteği 404 yerine 200 döndürüyor (üç kaynakta sistematik) | `DELETE /pet/{petId}`, `DELETE /store/order/{orderId}`, `DELETE /user/{username}` | Orta | İşlevsel uygunluk – işlevsel doğruluk | `test_olmayan_hayvan_silinemez`, `test_olmayan_siparis_silinemez`, `test_olmayan_kullanici_silinemez` |
 | B8 | Envanter, belirtimin aksine hayvanları değil sipariş miktarlarını sayıyor | `GET /store/inventory` | Orta | İşlevsel uygunluk – işlevsel doğruluk | `test_envanter_eklenen_hayvani_sayar` |
 | B9 | Sipariş miktarı doğrulanmıyor; negatif miktar envanteri negatife düşürüyor | `POST /store/order` → `GET /store/inventory` | Yüksek | İşlevsel doğruluk; Güvenlik – bütünlük | `test_gecersiz_miktarla_siparis_verilmez`, `test_negatif_miktar_envanteri_bozmamali` |
 | B10 | Giriş, kimlik bilgilerini doğrulamıyor; her kullanıcı adı ve şifreyle oturum açılıyor | `GET /user/login` | **Kritik** | Güvenlik – özgünlük (authenticity) | `test_yanlis_sifreyle_giris_reddedilir`, `test_olmayan_kullaniciyla_giris_reddedilir` |
@@ -187,7 +187,7 @@ Kök sebep ortak olduğundan üç durum tek bulgu olarak kaydedilmiştir.
 
 ## B7: Olmayan kaydı silme başarılı görünüyor (sistematik)
 
-**Önem:** Düşük
+**Önem:** Orta (bulgunun en yüksek etkisi esas alınmıştır: sipariş ve kullanıcı kaynaklarında Orta, hayvan kaynağında Düşük)
 
 **Yeniden üretme**
 ```http

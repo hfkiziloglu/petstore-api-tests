@@ -103,7 +103,7 @@ karşılaştırır. Bu deney, böyle bir sayının, kök neden ayıklaması yap�
 | B4 Belirtimde başarı kodu yok | Düşük | ✅ | ✅ ST103 |
 | B5 Zorunlu alan doğrulanmıyor | Yüksek | ✅ | ✅ ST201, ST108 |
 | B6 Enum doğrulanmıyor | Yüksek | ✅ | ◐ Dolaylı: Geçersiz değeri kaydettikten sonra okuma yanıtının şemaya uymadığını buldu |
-| B7 Olmayan kaydı silmek 200 | Düşük/Orta | ✅ | ◐ "Belgelenmemiş 200" olarak buldu. Kaydın var olmadığını değerlendirmedi |
+| B7 Olmayan kaydı silmek 200 | Orta | ✅ | ◐ "Belgelenmemiş 200" olarak buldu. Kaydın var olmadığını değerlendirmedi |
 | B8 Envanter yanlış şeyi sayıyor | Orta | ✅ (metamorfik) | ❌ |
 | B9 Miktar doğrulanmıyor | Yüksek | ✅ | ❌ Belirtimde `minimum` olmadığı için hata sayamaz |
 | B10 Sahte bilgilerle giriş | **Kritik** | ✅ | ❌ |

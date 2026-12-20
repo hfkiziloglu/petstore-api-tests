@@ -20,7 +20,7 @@ Ayrıca, literatürdeki otomatik test aracı **Schemathesis** ile aynı sistem v
 | Test senaryosu | 64, tamamı bir testle eşleşmiş ([senaryolar](docs/test-senaryolari.md)) |
 | İşlem (uç nokta) kapsamı | **19/19 (%100)** |
 | Durum kodu kapsamı | **23/32 (%72)**; sunucu belirtime uysaydı ulaşılabilir üst sınır %94 |
-| Bulgu | **23**: 2 Kritik · 8 Yüksek · 7 Orta · 6 Düşük ([bulgular](docs/bulgular.md)) |
+| Bulgu | **23**: 2 Kritik · 8 Yüksek · 8 Orta · 5 Düşük ([bulgular](docs/bulgular.md)) |
 
 Öne çıkan bulgular:
 
